@@ -45,7 +45,11 @@ fn one(name: &str) -> Option<String> {
         None => code.parse().ok()?,
     };
     let character = char::from_u32(code)?;
-    Some(if character == '\u{a0}' { ' ' } else { character }.to_string()).filter(|_| !character.is_control())
+    match character {
+        '\u{a0}' => Some(" ".into()),
+        c if c.is_control() => None,
+        c => Some(c.into()),
+    }
 }
 
 #[cfg(test)]
