@@ -5,7 +5,7 @@ use std::borrow::Cow;
 const NAMED: &[(&str, &str)] = &[
     ("aacute", "á"), ("eacute", "é"), ("iacute", "í"), ("oacute", "ó"), ("uacute", "ú"), ("ntilde", "ñ"),
     ("Aacute", "Á"), ("Eacute", "É"), ("Iacute", "Í"), ("Oacute", "Ó"), ("Uacute", "Ú"), ("Ntilde", "Ñ"),
-    ("uuml", "ü"), ("Uuml", "Ü"), ("uml", "¨"), ("ordm", "º"), ("ordf", "ª"), ("deg", "°"), ("quot", "\""),
+    ("iuml", "ï"), ("uuml", "ü"), ("Uuml", "Ü"), ("uml", "¨"), ("ordm", "º"), ("ordf", "ª"), ("deg", "°"), ("quot", "\""),
     ("iquest", "¿"), ("iexcl", "¡"), ("laquo", "«"), ("raquo", "»"), ("ldquo", "“"), ("rdquo", "”"),
     ("lsquo", "‘"), ("rsquo", "’"), ("ndash", "–"), ("mdash", "—"), ("hellip", "…"), ("nbsp", " "), ("shy", ""),
     ("amp", "&"), ("lt", "<"), ("gt", ">"),
