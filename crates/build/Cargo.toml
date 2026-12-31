@@ -1,0 +1,21 @@
+[package]
+name = "leyes-build"
+description = "Reads the sources and writes the single data file"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+leyes-engine = { path = "../engine" }
+leyes-segment = { path = "../segment" }
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+zstd.workspace = true
+rayon.workspace = true
+regex.workspace = true
+serde_yaml_ng = "0.10"
+sha2 = "0.10"
+
+[lints]
+workspace = true

@@ -1,0 +1,18 @@
+[package]
+name = "leyes-engine"
+description = "Data file, index and query engine for Peruvian law"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+zstd.workspace = true
+fst.workspace = true
+xxhash-rust.workspace = true
+postcard.workspace = true
+memmap2.workspace = true
+bitpacking.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,25 @@
+[package]
+name = "leyes-ingest"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# Standalone until the crate is integrated into the repository workspace.
+[workspace]
+
+[dependencies]
+anyhow = "1"
+html-escape = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+unicode-normalization = "0.1"
+ureq = "3"
+zstd = "0.13"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "warn"
+
+[profile.release]
+lto = "thin"
+panic = "abort"

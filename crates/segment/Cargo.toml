@@ -1,0 +1,13 @@
+[package]
+name = "leyes-segment"
+description = "Splits the text of a Peruvian norm into citable articles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+leyes-engine = { path = "../engine" }
+regex.workspace = true
+
+[lints]
+workspace = true

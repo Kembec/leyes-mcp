@@ -1,0 +1,15 @@
+[package]
+name = "leyes-mcp"
+description = "MCP server for Peruvian law: exact text, offline"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+leyes-engine = { path = "../engine" }
+serde.workspace = true
+serde_json.workspace = true
+tiny_http = "0.12"
+
+[lints]
+workspace = true

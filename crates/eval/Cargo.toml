@@ -1,0 +1,12 @@
+[package]
+name = "leyes-eval"
+description = "Grades the server over its own protocol against a file of questions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

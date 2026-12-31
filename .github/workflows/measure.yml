@@ -1,0 +1,44 @@
+# Builds the data from its public sources and measures it. Nothing it downloads is published.
+name: measure
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: measure
+jobs:
+  measure:
+    # PDFKit reads the text of the official PDFs.
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: data/raw/elperuano-updated
+          key: elperuano-updated-${{ hashFiles('scripts/elperuano-updated.sh', 'tools/pdftext/main.swift') }}
+      - run: scripts/elperuano-updated.sh data
+      - name: Open corpus
+        run: |
+          git clone --quiet https://github.com/crafter-research/legalize-pe data/raw/legalize-pe
+          git -C data/raw/legalize-pe checkout --quiet 45109e4b9e0174bf283a40dffae3597cf2af16fb
+      - run: cargo build --release --locked --bins
+      - name: Build and measure
+        run: |
+          set -o pipefail
+          for kind in official all; do
+            only=(); [ "$kind" = official ] && only=(--only elperuano)
+            {
+              echo "===== $kind"
+              target/release/leyes-build --data data --out "$kind.data" ${only[@]+"${only[@]}"}
+              ls -l "$kind.data"
+              echo "===== $kind, the question alone"
+              target/release/leyes-eval target/release/leyes-mcp "$kind.data" eval/dev.jsonl --misses
+              echo "===== $kind, with other wordings"
+              target/release/leyes-eval target/release/leyes-mcp "$kind.data" eval/dev.jsonl --also eval/dev-also.jsonl --misses
+              echo "===== $kind, hostile requests"
+              python3 eval/abuse.py target/release/leyes-mcp "$kind.data"
+            } 2>&1 | tee -a measure.txt
+          done
+          { echo '```'; cat measure.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

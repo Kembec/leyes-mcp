@@ -1,0 +1,214 @@
+# topic	expression (word* = any ending; up to two words may come between)	legal terms	weight
+trabajo	me bota*	despido arbitrario, indemnización, extinción del contrato de trabajo	0.8
+trabajo	me despid*	despido arbitrario, indemnización	0.8
+trabajo	sacaron trabajo	despido arbitrario, extinción del contrato de trabajo	0.7
+trabajo	jef* saco	despido, trabajador	0.6
+trabajo	embaraz* sac*	despido, gestación, nulo	0.7
+trabajo	embaraz* bota*	despido, gestación, nulo	0.7
+trabajo	embaraz*	gestación, gestante, maternidad	0.6
+trabajo	chamb*	trabajo, trabajador, relación laboral	0.7
+trabajo	mi jef*	empleador	0.6
+trabajo	la empresa	empleador	0.3
+trabajo	aguinaldo*	gratificación, gratificaciones	0.9
+trabajo	grati*	gratificación	0.7
+trabajo	sueldo*	remuneración	0.8
+trabajo	salario*	remuneración	0.7
+trabajo	pago minimo	remuneración mínima vital	0.6
+trabajo	no me pagan	remuneración, incumplimiento	0.4
+trabajo	cts	compensación por tiempo de servicios, depósito	0.9
+trabajo	liquidacion	beneficios sociales, compensación por tiempo de servicios	0.6
+trabajo	renunci*	renuncia, retiro, cese	0.5
+trabajo	horas extra*	trabajo en sobretiempo, sobretasa	0.9
+trabajo	feriado*	descanso remunerado, días feriados no laborables	0.7
+trabajo	vacaciones	descanso vacacional, récord	0.7
+trabajo	por papa	licencia por paternidad	0.8
+trabajo	nac* hijo	licencia por paternidad, descanso pre y postnatal	0.5
+trabajo	dar de lactar	lactancia materna, permiso por lactancia	0.9
+trabajo	empleada casa	trabajo del hogar, trabajadora del hogar	0.8
+trabajo	limpi* casa	trabajo del hogar	0.6
+trabajo	cuid* casa	trabajo del hogar	0.6
+trabajo	nana	trabajo del hogar	0.7
+trabajo	en planilla	registro de planillas, relación laboral	0.6
+trabajo	recibo* honorarios	locación de servicios, primacía de la realidad	0.6
+trabajo	jefe toca*	hostigamiento sexual	0.8
+trabajo	me acosa*	hostigamiento sexual, acoso	0.8
+trabajo	trabaj* desde casa	teletrabajo	0.9
+trabajo	practicante*	modalidades formativas laborales	0.8
+trabajo	accidente trabajo	accidente de trabajo, seguro complementario de trabajo de riesgo	0.6
+trabajo	utilidades	participación en las utilidades	0.7
+trabajo	carta preaviso	causa justa de despido, descargo	0.7
+trabajo	periodo prueba	período de prueba	0.8
+vivienda	sacar casa	desalojo, restitución del bien	0.8
+vivienda	sacar departamento	desalojo	0.8
+vivienda	botar casa	desalojo	0.8
+vivienda	alquil*	arrendamiento, arrendatario, arrendador	0.8
+vivienda	inquilin*	arrendatario, arrendamiento	0.9
+vivienda	duen* casa	arrendador, propietario	0.6
+vivienda	duen* vend*	adquirente, enajenación del bien arrendado	0.7
+vivienda	alquil* cuarto otra	subarrendamiento	0.8
+vivienda	subalquil*	subarrendamiento	0.9
+vivienda	inquilin* debe*	resolución del contrato, renta	0.7
+vivienda	alquiler atrasad*	renta, resolución del contrato	0.7
+vivienda	contrato alquiler acab*	continuación del arrendamiento, vencimiento del plazo	0.7
+vivienda	depa	departamento, inmueble	0.6
+vivienda	garantia alquiler	depósito en garantía, arrendamiento	0.6
+vivienda	invadi*	usurpación, posesión, desalojo	0.8
+vivienda	terreno nombre	prescripción adquisitiva, propiedad, posesión	0.6
+vivienda	vivo hace anos	prescripción adquisitiva, posesión continua	0.7
+vivienda	papeles casa	título de propiedad, inscripción registral	0.6
+vivienda	vecin* bulla	propietario, perturbaciones, ruidos	0.8
+vivienda	bulla	ruidos, perturbaciones	0.8
+vivienda	vecin* construy*	predio, obras, colindante	0.6
+vivienda	arbol* vecin*	ramas, raíces, predio	0.8
+vivienda	pared vecin*	medianería, pared medianera	0.8
+vivienda	hipoteca	hipoteca, garantía real	0.5
+familia	pension hij*	alimentos, obligación alimentaria	0.9
+familia	pasar pension	alimentos, obligación alimentaria	0.9
+familia	pasa pension	alimentos, obligación alimentaria	0.9
+familia	manten* hij*	alimentos	0.8
+familia	debe pension	alimentos, deudor alimentario moroso, omisión de asistencia familiar	0.8
+familia	firmar bebe	reconocimiento del hijo, filiación extramatrimonial	0.8
+familia	firmar hij*	reconocimiento del hijo, filiación extramatrimonial	0.8
+familia	no quiere reconocer	filiación, declaración judicial de paternidad	0.8
+familia	reconozca	reconocimiento, filiación, paternidad	0.5
+familia	prueba adn	prueba biológica, filiación, paternidad	0.8
+familia	ver hij*	régimen de visitas, tenencia	0.6
+familia	quitar hij*	tenencia, patria potestad	0.8
+familia	quedar* hij*	tenencia, custodia	0.7
+familia	separar* espos*	separación de cuerpos, divorcio	0.7
+familia	divorci*	divorcio, disolución del vínculo matrimonial	0.6
+familia	me enga*	adulterio, causal de divorcio	0.5
+familia	sacar vuelta	adulterio, causal de divorcio	0.8
+familia	convivient*	unión de hecho	0.9
+familia	conviv* anos	unión de hecho	0.8
+familia	sin casar*	unión de hecho	0.7
+familia	bienes matrimonio	sociedad de gananciales, bienes sociales	0.7
+familia	viaj* menor	autorización de viaje, menor de edad	0.6
+familia	adopt*	adopción	0.6
+herencia	murio	fallecimiento, sucesión, herencia	0.5
+herencia	fallecio	fallecimiento, sucesión, herencia	0.5
+herencia	sin testamento	sucesión intestada, herederos legales	0.9
+herencia	no dejo escrito	sucesión intestada, herederos legales	0.8
+herencia	no dejo testamento	sucesión intestada, herederos legales	0.9
+herencia	toca* herencia	legítima, herederos, orden sucesorio	0.7
+herencia	murio deud*	deudas de la herencia, heredero	0.8
+herencia	fallecio prestamo*	deudas de la herencia, heredero	0.8
+herencia	fuera testamento	desheredación, legítima	0.8
+herencia	quitar herencia	desheredación, indignidad	0.8
+herencia	testamento mano	testamento ológrafo	0.9
+herencia	regal* herman*	anticipo de herencia, colación, donación	0.7
+herencia	regal* terreno	donación, anticipo de herencia	0.7
+herencia	herman* vend* casa	copropiedad, partición, herencia	0.6
+herencia	repartir	partición, división	0.6
+herencia	viud*	cónyuge sobreviviente	0.7
+consumo	devolver plata	devolución de la contraprestación, consumidor	0.8
+consumo	devolv* dinero	devolución de la contraprestación, consumidor	0.7
+consumo	vino malogrado	producto defectuoso, idoneidad, garantía	0.9
+consumo	se malogro	producto defectuoso, idoneidad, garantía	0.8
+consumo	compre quem*	producto defectuoso, reparación, reposición	0.7
+consumo	compre falla*	producto defectuoso, garantía	0.8
+consumo	tienda	proveedor, consumidor	0.5
+consumo	cuaderno quejas	libro de reclamaciones	0.9
+consumo	libro quejas	libro de reclamaciones	0.9
+consumo	quej* tienda	libro de reclamaciones, consumidor	0.6
+consumo	me estaf*	estafa, engaño, consumidor	0.7
+consumo	publicidad mentir*	publicidad engañosa	0.9
+consumo	llam* vender*	comunicaciones comerciales no solicitadas	0.7
+consumo	colegio cobr*	servicios educativos, cuotas, consumidor	0.6
+consumo	vuelo cancel*	transporte aéreo, pasajero	0.7
+transito	chocaron	accidente de tránsito, responsabilidad civil	0.8
+transito	choque*	accidente de tránsito, responsabilidad civil	0.7
+transito	atropell*	accidente de tránsito, seguro obligatorio, peatón	0.8
+transito	seguro carro	seguro obligatorio de accidentes de tránsito	0.8
+transito	soat	seguro obligatorio de accidentes de tránsito	0.9
+transito	papeleta*	infracción de tránsito, multa	0.9
+transito	brevete*	licencia de conducir	0.9
+transito	carro*	vehículo	0.6
+transito	manej* borracho	conducción en estado de ebriedad	0.9
+transito	manej* tomad*	conducción en estado de ebriedad	0.9
+transito	manej* cerveza*	conducción en estado de ebriedad, alcohol en la sangre	0.8
+transito	manej* trago*	conducción en estado de ebriedad, alcohol en la sangre	0.8
+transito	manej*	conducir, conductor	0.5
+transito	grua	internamiento del vehículo, depósito vehicular	0.8
+deudas	debo banco	obligación, crédito, deudor	0.6
+deudas	preso deud*	prisión por deudas	0.9
+deudas	preso pagar*	prisión por deudas	0.9
+deudas	carcel deud*	prisión por deudas	0.9
+deudas	meter preso	prisión, pena privativa de libertad	0.5
+deudas	garante*	fianza, fiador, beneficio de excusión	0.9
+deudas	sali aval	fianza, fiador, aval	0.8
+deudas	me cobr* intereses	interés moratorio, usura	0.7
+deudas	embarg*	embargo, bienes inembargables, medida cautelar	0.7
+deudas	quitar sueldo	embargo, remuneración inembargable	0.6
+deudas	infocorp	central de riesgos, protección de datos	0.8
+deudas	no me devuelve prest*	mutuo, obligación de dar suma de dinero	0.8
+deudas	preste plata	mutuo, obligación de dar suma de dinero	0.8
+deudas	prestamo*	mutuo, crédito	0.5
+deudas	letra* cambio	letra de cambio, título valor, protesto	0.7
+deudas	cheque fondos	cheque, libramiento indebido	0.8
+estado	tramite demora*	silencio administrativo, plazo	0.8
+estado	no me contest*	silencio administrativo, derecho de petición	0.7
+estado	mismos documentos	documentación prohibida de solicitar	0.8
+estado	piden papeles	requisitos, documentación, procedimiento administrativo	0.5
+estado	multa municip*	sanción administrativa, recurso de apelación	0.7
+estado	apelar	recurso de apelación, recursos administrativos	0.7
+estado	no acuerdo multa	recurso administrativo, impugnación	0.7
+estado	coima*	cohecho, corrupción de funcionarios	0.9
+estado	pedir informacion	acceso a la información pública	0.7
+estado	muni	municipalidad	0.8
+estado	jubil*	pensión de jubilación, pensionista	0.7
+estado	nacionalidad	nacionalidad, naturalización, opción	0.6
+estado	visa	calidad migratoria, residencia	0.6
+estado	paso fecha salir	exceso de permanencia, multa, migraciones	0.8
+estado	servicio militar	servicio militar voluntario	0.6
+estado	detuv* policia	detención, flagrancia, libertad personal	0.8
+estado	policia revis*	control de identidad, registro personal	0.7
+empresa	abrir negocio	constitución de sociedad, licencia de funcionamiento	0.7
+empresa	abrir empresa	constitución de sociedad, pacto social	0.8
+empresa	permiso negocio	licencia de funcionamiento	0.8
+empresa	soci* fuera	exclusión de socio, separación	0.7
+empresa	soci* roba*	responsabilidad del administrador, apropiación ilícita	0.7
+empresa	quebr*	insolvencia, disolución, procedimiento concursal	0.7
+empresa	empresa debe	responsabilidad de los socios, deudas sociales	0.6
+empresa	cerrar empresa	disolución, liquidación, extinción de la sociedad	0.8
+empresa	repartir ganancias	dividendos, distribución de utilidades	0.8
+empresa	copi* marca	infracción de marca, competencia desleal	0.8
+datos	mis datos	datos personales, titular de datos personales	0.7
+datos	borr* telefono	datos personales, cancelación, supresión	0.8
+datos	borr* datos	datos personales, cancelación, supresión	0.9
+datos	borr* dni	datos personales, cancelación, supresión	0.8
+datos	grab* permiso	intimidad, comunicaciones, grabación	0.7
+datos	foto* permiso	derecho a la imagen, intimidad	0.9
+datos	subi* foto*	derecho a la imagen, difusión de imágenes	0.7
+datos	hacke*	acceso ilícito, delitos informáticos	0.9
+datos	robaron cuenta	fraude informático, suplantación de identidad	0.8
+datos	hac* pasar por mi	suplantación de identidad	0.9
+violencia	me peg*	violencia familiar, lesiones, maltrato	0.8
+violencia	me golpe*	violencia familiar, lesiones, agresiones	0.8
+violencia	me maltrat*	violencia psicológica, maltrato, violencia familiar	0.8
+violencia	me grita	violencia psicológica	0.6
+violencia	no acerque	medidas de protección, impedimento de acercamiento	0.8
+violencia	me amenaz*	coacción, amenaza, medidas de protección	0.7
+violencia	me insult*	injuria, difamación	0.7
+violencia	habla* mal de mi	difamación, honor	0.8
+violencia	me robaron	robo, hurto	0.7
+violencia	me sigue calle	acoso, hostigamiento	0.7
+violencia	perr* mord*	daño causado por animal	0.9
+violencia	mord* perr*	daño causado por animal	0.9
+violencia	defend* ladron	legítima defensa	0.8
+impuestos	impuesto casa	impuesto predial	0.8
+impuestos	pag* municipalidad casa	impuesto predial, arbitrios	0.7
+impuestos	compr* departamento impuesto	impuesto de alcabala	0.8
+impuestos	compr* casa impuesto	impuesto de alcabala	0.8
+impuestos	vend* casa impuesto	ganancia de capital, impuesto a la renta	0.8
+impuestos	impuesto carro	impuesto al patrimonio vehicular	0.9
+impuestos	boleta	comprobante de pago	0.8
+impuestos	factura*	comprobante de pago	0.7
+impuestos	sunat	administración tributaria, deuda tributaria	0.7
+impuestos	sunat cobra ano*	prescripción, deuda tributaria	0.6
+impuestos	todavia cobr*	prescripción	0.6
+impuestos	deuda vieja	prescripción	0.8
+impuestos	pagar partes	fraccionamiento, aplazamiento	0.9
+impuestos	pagar cuotas	fraccionamiento, pago fraccionado	0.7
+impuestos	jubilad* casa	pensionista, deducción, impuesto predial	0.7
+impuestos	jubilad* rebaj*	pensionista, deducción	0.7
