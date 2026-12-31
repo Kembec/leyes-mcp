@@ -2,6 +2,7 @@
 
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
+use std::ops::Range;
 
 use crate::answer::{Found, NotServed, SearchAnswer};
 use crate::authority;
@@ -250,14 +251,20 @@ impl Engine {
         };
         let open = filters.is_open();
         let mut failure = None;
+        // The units of a norm are together, and the filters look at the norm: it is judged once.
+        let mut judged = (0..0, false);
+        let judge = |doc| -> Result<(Range<u32>, bool), DataError> {
+            let norm = self.tables.unit(doc)?.norm;
+            Ok((self.tables.units_of(norm)?, filters.accept(&self.tables.row(norm)?)))
+        };
         let hits = top_k(cursors, reread, within, |doc| {
-            open || match self.tables.unit(doc).and_then(|u| self.tables.row(u.norm)) {
-                Ok(row) => filters.accept(&row),
-                Err(e) => {
+            if !open && !judged.0.contains(&doc) {
+                judged = judge(doc).unwrap_or_else(|e| {
                     failure = Some(e);
-                    false
-                }
+                    (doc..doc + 1, false)
+                });
             }
+            open || judged.1
         });
         if let Some(e) = failure {
             return Err(e);

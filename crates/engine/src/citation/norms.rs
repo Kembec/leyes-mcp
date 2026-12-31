@@ -104,15 +104,16 @@ impl Parser<'_> {
         }
         let first = text::sound(self.word(i));
         let fits = |sounds: &[String], slips: usize| {
-            let wrong = sounds.iter().enumerate().map(|(k, sound)| {
+            let mut left = slips;
+            let close = |(k, sound): (usize, &String)| {
                 let heard = text::sound(self.word(i + k));
-                if heard == *sound { 0 } else if text::one_slip(&heard, sound) { 1 } else { 2 }
-            });
-            wrong.sum::<usize>() <= slips && (i + 1..i + sounds.len()).all(|k| self.joined(k))
+                heard == *sound || (left > 0 && text::lacks_a_letter(&heard, sound) && { left -= 1; true })
+            };
+            sounds.iter().enumerate().all(close) && (i + 1..i + sounds.len()).all(|k| self.joined(k))
         };
         let sounds_like = SPOKEN.get(&first).and_then(|names| names.iter().find(|(sounds, _)| fits(sounds, 0)));
         let (_, alias) = sounds_like.or_else(|| {
-            let near = SPOKEN.iter().filter(|(sound, _)| **sound == first || text::one_slip(&first, sound));
+            let near = SPOKEN.iter().filter(|(sound, _)| **sound == first || text::lacks_a_letter(&first, sound));
             near.flat_map(|(_, names)| names).filter(|(sounds, _)| fits(sounds, 1)).max_by_key(|(s, a)| (s.len(), &a.words))
         })?;
         let kind = if alias.loose { PieceKind::Loose } else { PieceKind::Name };

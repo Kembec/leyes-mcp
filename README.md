@@ -214,13 +214,34 @@ slowly. Put a proxy in front that adds TLS and receives the whole request before
 
 ## Figures
 
-Measured on 31 December 2026 on a Mac with Apple Silicon.
+Measured on 31 December 2026 on a GitHub runner with Apple Silicon, by [measure.yml](.github/workflows/measure.yml):
 
 | Texts loaded | Norms with text | Articles | Data file | Typical search | With `also` | Memory |
 |---|---|---|---|---|---|---|
-| Updated editions of El Peruano | 237 | 21,030 | 10.5 MB | 4 ms | 12 ms | 15 MB |
+| Updated editions of El Peruano | 237 | 21,030 | 10.5 MB | 2.2 ms | 5.8 ms | 20 MB |
+| Those and `legalize-pe` | 21,058 | 175,843 | 148 MB | 4.8 ms | 11 ms | 105 to 125 MB |
 
-The binary is 1.3 MB.
+Most of that memory is the data file mapped by the system, which takes it back when it needs it. The binary is 1.3 MB.
+
+### Questions it had never seen
+
+The 60 questions in [eval/test.jsonl](eval/test.jsonl) were written apart and kept hidden from whoever built the search.
+It answered them once, on 31 December 2026, with every source loaded, and this is what it got right:
+
+| Kind of question | Total | Without `also` | With `also` |
+|---|---|---|---|
+| Everyday | 24 | 5 | 23 |
+| Professional | 12 | 10 | 10 |
+| Citation of an article | 14 | 10 | 10 |
+| Which norm applies now | 6 | 6 | 6 |
+| Citation of an article or norm that does not exist | 4 | 4 | 4 |
+| **All** | **60** | **35** | **53** |
+
+`read_law` did not answer the four missed citations with another article: it said it did not hold one text, and asked
+which norm the other three were. Short forms such as "C.T." were added after that, so these questions no longer measure anything new. The wordings
+in `also` were written by a language model that saw only the questions: [eval/test-also.jsonl](eval/test-also.jsonl).
+
+### Questions used to develop it
 
 Right answers to the 90 questions in [eval/dev.jsonl](eval/dev.jsonl), with the updated editions of El Peruano:
 

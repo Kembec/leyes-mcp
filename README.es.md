@@ -209,13 +209,36 @@ Workers.
 
 ## Cifras
 
-Medidas el 31 de diciembre de 2026 en una Mac con Apple Silicon.
+Medidas el 31 de diciembre de 2026 en una máquina de GitHub con Apple Silicon, con [measure.yml](.github/workflows/measure.yml):
 
 | Textos cargados | Normas con texto | Artículos | Archivo de datos | Búsqueda típica | Con `also` | Memoria |
 |---|---|---|---|---|---|---|
-| Normas actualizadas de El Peruano | 237 | 21,030 | 10.5 MB | 4 ms | 12 ms | 15 MB |
+| Normas actualizadas de El Peruano | 237 | 21,030 | 10.5 MB | 2.2 ms | 5.8 ms | 20 MB |
+| Esas y `legalize-pe` | 21,058 | 175,843 | 148 MB | 4.8 ms | 11 ms | de 105 a 125 MB |
 
-El binario pesa 1.3 MB.
+Casi toda esa memoria es el archivo de datos proyectado por el sistema, que la recupera cuando la necesita. El binario
+pesa 1.3 MB.
+
+### Preguntas que nunca había visto
+
+Las 60 preguntas de [eval/test.jsonl](eval/test.jsonl) se escribieron aparte y se mantuvieron ocultas para quien construía
+el buscador. Las respondió una sola vez, el 31 de diciembre de 2026, con todas las fuentes cargadas. Aciertos:
+
+| Tipo de pregunta | Total | Sin `also` | Con `also` |
+|---|---|---|---|
+| Coloquial | 24 | 5 | 23 |
+| Profesional | 12 | 10 | 10 |
+| Cita de un artículo | 14 | 10 | 10 |
+| Qué norma rige ahora | 6 | 6 | 6 |
+| Cita de un artículo o una norma que no existe | 4 | 4 | 4 |
+| **Todas** | **60** | **35** | **53** |
+
+En las cuatro citas falladas, `read_law` no respondió con otro artículo: en una dijo que no tenía el texto y en tres pidió
+aclarar la norma. Las formas cortas como «C.T.» se agregaron después, así que estas preguntas ya no miden nada nuevo. Las
+formulaciones de `also` las escribió un modelo de lenguaje que solo vio las preguntas:
+[eval/test-also.jsonl](eval/test-also.jsonl).
+
+### Preguntas usadas para desarrollarlo
 
 Aciertos con las 90 preguntas de [eval/dev.jsonl](eval/dev.jsonl) y las normas actualizadas de El Peruano:
 

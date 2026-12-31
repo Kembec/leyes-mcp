@@ -124,16 +124,15 @@ pub fn sound(folded: &str) -> String {
     out
 }
 
-/// Whether two long words differ in one letter: added, missing or changed. Short words are too alike to tell.
-pub fn one_slip(a: &str, b: &str) -> bool {
-    let (a, b) = (a.as_bytes(), b.as_bytes());
-    let (short, long) = if a.len() <= b.len() { (a, b) } else { (b, a) };
-    if short.len() < 6 || long.len() - short.len() > 1 {
+/// Whether `typed` is `word`, a long one, with a letter missing after the first. An added or changed letter is
+/// not taken for a slip: it makes another word («maternidad» and «paternidad», «barcos» and «bancos»).
+pub fn lacks_a_letter(typed: &str, word: &str) -> bool {
+    let (typed, word) = (typed.as_bytes(), word.as_bytes());
+    if typed.len() < 6 || typed.len() + 1 != word.len() {
         return false;
     }
-    let Some(at) = (0..long.len()).find(|&i| short.get(i) != Some(&long[i])) else { return false };
-    let rest = if short.len() == long.len() { short.get(at + 1..) } else { short.get(at..) };
-    rest == long.get(at + 1..)
+    let at = typed.iter().zip(word).take_while(|(a, b)| a == b).count();
+    at > 0 && typed[at..] == word[at + 1..]
 }
 
 const STOPWORDS: &[&str] = &[
@@ -424,12 +423,12 @@ mod tests {
     }
 
     #[test]
-    fn one_slip_is_one_letter_of_a_long_word() {
-        for (a, b) in [("konsitusion", "konstitusion"), ("sosiedades", "sosiedade"), ("tributario", "tribut0rio")] {
-            assert!(one_slip(a, b) && one_slip(b, a), "{a} / {b}");
+    fn only_a_missing_letter_is_a_slip() {
+        for (typed, word) in [("konsitusion", "konstitusion"), ("sosidades", "sosiedades"), ("tributari", "tributario")] {
+            assert!(lacks_a_letter(typed, word) && !lacks_a_letter(word, typed), "{typed} / {word}");
         }
-        for (a, b) in [("penal", "pena"), ("prosesal", "prosesal"), ("konstitusion", "kontitusio"), ("", "a")] {
-            assert!(!one_slip(a, b), "{a} / {b}");
+        for (typed, word) in [("maternidad", "paternidad"), ("filiasion", "afiliasion"), ("pena", "penal"), ("", "a")] {
+            assert!(!lacks_a_letter(typed, word), "{typed} / {word}");
         }
     }
 

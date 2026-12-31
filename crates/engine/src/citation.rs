@@ -154,8 +154,10 @@ impl<'a> Parser<'a> {
             while letter(to) && (to == i || self.gap(to) == ".") {
                 to += 1;
             }
+            // «C.P.Const.» is not CP, and «R.L.I.R.» is not LIR: the letters count all together or not at all.
+            let run = to;
             let joined: String = (i..to).map(|k| self.word(k)).collect();
-            let known = to > i + 1 && ALIASES.get(joined.as_str()).is_some_and(|names| names.iter().any(|a| a.acronym));
+            let known = to > i + 1 && self.gap(to) != "." && ALIASES.get(joined.as_str()).is_some_and(|names| names.iter().any(|a| a.acronym));
             let written = if known {
                 Some(joined)
             } else {
@@ -168,7 +170,7 @@ impl<'a> Parser<'a> {
                 let (start, end) = (self.toks[i].start, self.toks[to - 1].end);
                 self.toks.splice(i..to, [Tok { start, end, word: (from, self.folded.len()) }]);
             }
-            i += 1;
+            i = if known { i + 1 } else { run.max(i + 1) };
         }
     }
 

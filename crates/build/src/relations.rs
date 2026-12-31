@@ -135,10 +135,13 @@ fn one(unit: &str, segment: &Segment, cite: &Cite, list: &mut List) -> Vec<Said>
     let after = words(after.split(['.', ';']).next().unwrap_or_default());
     let is = |i: usize, word: &str| after.get(i).is_some_and(|w| w.folded == word);
     let closes = |i: &usize| CLOSES.contains(&after[*i].folded.as_str()) && !(*i > 0 && is(*i - 1, "en"));
-    let own = &after[..(0..after.len()).find(closes).unwrap_or(after.len())];
-    let reserved = own.iter().any(partial)
+    let closing = (0..after.len()).find(closes).unwrap_or(after.len());
+    // Once the closing words say what they end («toda norma que se oponga»), what follows limits them.
+    let opposed = |i: &usize| after[*i].folded.starts_with("opon");
+    let said_all = (closing..after.len()).find(opposed).unwrap_or(after.len());
+    let reserved = after[..closing].iter().any(partial)
         || after.iter().any(|w| matches!(w.folded.as_str(), "excepto" | "excepcion" | "salvo"))
-        || own.windows(2).any(|w| w[0].folded == "en" && EXTENT.contains(&w[1].folded.as_str()));
+        || after[..said_all].windows(2).any(|w| w[0].folded == "en" && EXTENT.contains(&w[1].folded.as_str()));
     let whole = cite.articles.is_empty() && !between.iter().any(partial);
     // «Derogación parcial» is said in the heading, before the verb.
     let in_part = before.iter().any(|w| w.folded.starts_with("parcial"));
@@ -315,6 +318,7 @@ mod tests {
             ("Deróguese la Ley N° 27444 en todo lo que se oponga a la presente.", "27444"),
             ("Derógase la Ley N° 28015. Asimismo, la Ley N° 30056 regula el régimen.", "30056"),
             ("Deróguese el Decreto Supremo N° 010-2010-PCM. Asimismo, la Ley N° 30056 regula el régimen.", "30056"),
+            ("Deróganse la Ley N° 27444 y todas sus modificatorias, en lo que se opongan a la presente Ley.", "27444"),
             ("Deróguese la Ley N° 27444 en lo referente a tasas.", "27444"),
             ("Deróguese la Ley N° 27444 en cuanto contravenga la presente norma.", "27444"),
             ("Única.- Derogación parcial\nDeróguese la Ley N° 27444, Ley del Procedimiento.", "27444"),
