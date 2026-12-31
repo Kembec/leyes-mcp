@@ -322,8 +322,9 @@ fn density(text: &str, weighted: &[Weighted]) -> (f32, usize) {
 fn density_full(text: &str, weighted: &[Weighted]) -> (f32, usize, f32) {
     let mut places: Vec<(usize, usize, usize)> = Vec::new();
     let mut position = 0;
+    let openings = text::Openings::of(weighted.iter().map(|w| w.term.as_str()));
     text::for_each_word(text, |start, _, word| {
-        if let Some(term) = text::term(word) {
+        if let Some(term) = openings.may_hold(word).then(|| text::term(word)).flatten() {
             if let Some(which) = weighted.iter().position(|w| w.term == term) {
                 places.push((position, start, which));
             }

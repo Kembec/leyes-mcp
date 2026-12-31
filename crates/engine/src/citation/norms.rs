@@ -103,9 +103,17 @@ impl Parser<'_> {
             return None;
         }
         let first = text::sound(self.word(i));
-        let (_, alias) = SPOKEN.get(&first)?.iter().find(|(sounds, _)| {
-            sounds.iter().enumerate().skip(1).all(|(k, sound)| text::sound(self.word(i + k)) == *sound)
-                && (i + 1..i + sounds.len()).all(|k| self.joined(k))
+        let fits = |sounds: &[String], slips: usize| {
+            let wrong = sounds.iter().enumerate().map(|(k, sound)| {
+                let heard = text::sound(self.word(i + k));
+                if heard == *sound { 0 } else if text::one_slip(&heard, sound) { 1 } else { 2 }
+            });
+            wrong.sum::<usize>() <= slips && (i + 1..i + sounds.len()).all(|k| self.joined(k))
+        };
+        let sounds_like = SPOKEN.get(&first).and_then(|names| names.iter().find(|(sounds, _)| fits(sounds, 0)));
+        let (_, alias) = sounds_like.or_else(|| {
+            let near = SPOKEN.iter().filter(|(sound, _)| **sound == first || text::one_slip(&first, sound));
+            near.flat_map(|(_, names)| names).filter(|(sounds, _)| fits(sounds, 1)).max_by_key(|(s, a)| (s.len(), &a.words))
         })?;
         let kind = if alias.loose { PieceKind::Loose } else { PieceKind::Name };
         Some((i + alias.words.len(), alias.norms.clone(), kind))

@@ -133,9 +133,12 @@ fn one(unit: &str, segment: &Segment, cite: &Cite, list: &mut List) -> Vec<Said>
     let partial = |w: &Token| PART.contains(&w.folded.as_str());
     let after = &unit[cite.end..floor(unit, cite.end + AFTER)];
     let after = words(after.split(['.', ';']).next().unwrap_or_default());
-    let reserved = after.iter().take_while(|w| !CLOSES.contains(&w.folded.as_str())).any(partial)
+    let is = |i: usize, word: &str| after.get(i).is_some_and(|w| w.folded == word);
+    let closes = |i: &usize| CLOSES.contains(&after[*i].folded.as_str()) && !(*i > 0 && is(*i - 1, "en"));
+    let own = &after[..(0..after.len()).find(closes).unwrap_or(after.len())];
+    let reserved = own.iter().any(partial)
         || after.iter().any(|w| matches!(w.folded.as_str(), "excepto" | "excepcion" | "salvo"))
-        || after.windows(2).any(|w| w[0].folded == "en" && EXTENT.contains(&w[1].folded.as_str()));
+        || own.windows(2).any(|w| w[0].folded == "en" && EXTENT.contains(&w[1].folded.as_str()));
     let whole = cite.articles.is_empty() && !between.iter().any(partial);
     // «Derogación parcial» is said in the heading, before the verb.
     let in_part = before.iter().any(|w| w.folded.starts_with("parcial"));
@@ -176,7 +179,8 @@ fn falls_on(before: &str, between: &[Token], passive: bool) -> bool {
     // After «queda derogada» what is repealed comes next, or it came before.
     let next = |w: &Token| points(w) && !before[..w.start].trim_end().ends_with(',');
     // «Derógase la Ley A. Asimismo, la Ley B regula…»: another sentence. «N°s.» and «1.» are not its end.
-    let ended = between.iter().any(|w| w.folded.len() > 3 && before[w.end..].starts_with(". "));
+    let written = |w: &Token| before[..w.end].rsplit(char::is_whitespace).next().map_or(0, |s| s.chars().count());
+    let ended = between.iter().any(|w| written(w) > 3 && before[w.end..].starts_with(". "));
     if ended || told_aside(between) || (passive && !between.first().is_some_and(next)) {
         return false;
     }
@@ -310,6 +314,7 @@ mod tests {
             ("Deróguese la Ley N° 27444, en aquel ámbito geográfico donde se haya asumido competencia.", "27444"),
             ("Deróguese la Ley N° 27444 en todo lo que se oponga a la presente.", "27444"),
             ("Derógase la Ley N° 28015. Asimismo, la Ley N° 30056 regula el régimen.", "30056"),
+            ("Deróguese el Decreto Supremo N° 010-2010-PCM. Asimismo, la Ley N° 30056 regula el régimen.", "30056"),
             ("Deróguese la Ley N° 27444 en lo referente a tasas.", "27444"),
             ("Deróguese la Ley N° 27444 en cuanto contravenga la presente norma.", "27444"),
             ("Única.- Derogación parcial\nDeróguese la Ley N° 27444, Ley del Procedimiento.", "27444"),
@@ -320,6 +325,12 @@ mod tests {
             assert!(found.iter().filter(of).count() > 0, "not cited at all: {text}");
             assert!(found.iter().filter(of).all(|s| !s.total && s.relation != Relation::Repeals), "{text}");
         }
+    }
+
+    #[test]
+    fn what_limits_the_closing_words_does_not_limit_the_repeal() {
+        let text = "Derógase la Ley N° 23853 y toda disposición que se oponga a la presente, en lo que corresponda.";
+        assert!(said(text)[0].total);
     }
 
     #[test]
