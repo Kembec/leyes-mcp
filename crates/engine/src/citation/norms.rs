@@ -129,6 +129,10 @@ impl Parser<'_> {
             if alias.acronym && self.strict && self.raw(i).bytes().any(|b| b.is_ascii_lowercase()) {
                 continue;
             }
+            // «C.P. Const.» is the Código Procesal Constitucional, not the CP.
+            if alias.acronym && self.word(to).starts_with("const") && self.gap(to).trim_matches(['.', ' ']).is_empty() {
+                continue;
+            }
             if alias.words == ["constitucion"] && self.is_incorporation(to) {
                 continue;
             }

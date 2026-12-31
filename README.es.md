@@ -216,8 +216,8 @@ Medidas el 31 de diciembre de 2026 en una máquina de GitHub con Apple Silicon, 
 | Normas actualizadas de El Peruano | 237 | 21,030 | 10.5 MB | 2.2 ms | 5.8 ms | 20 MB |
 | Esas y `legalize-pe` | 21,058 | 175,843 | 148 MB | 4.8 ms | 11 ms | de 105 a 125 MB |
 
-Casi toda esa memoria es el archivo de datos proyectado por el sistema, que la recupera cuando la necesita. El binario
-pesa 1.3 MB.
+La mayor parte de esa memoria es el archivo de datos proyectado por el sistema, que la recupera cuando la necesita. El
+binario pesa 1.3 MB.
 
 ### Preguntas que nunca había visto
 

@@ -141,6 +141,7 @@ fn one(unit: &str, segment: &Segment, cite: &Cite, list: &mut List) -> Vec<Said>
     let said_all = (closing..after.len()).find(opposed).unwrap_or(after.len());
     let reserved = after[..closing].iter().any(partial)
         || after.iter().any(|w| matches!(w.folded.as_str(), "excepto" | "excepcion" | "salvo"))
+        || after[..said_all].iter().any(|w| matches!(w.folded.as_str(), "parte" | "extremo"))
         || after[..said_all].windows(2).any(|w| w[0].folded == "en" && EXTENT.contains(&w[1].folded.as_str()));
     let whole = cite.articles.is_empty() && !between.iter().any(partial);
     // «Derogación parcial» is said in the heading, before the verb.
@@ -319,6 +320,7 @@ mod tests {
             ("Derógase la Ley N° 28015. Asimismo, la Ley N° 30056 regula el régimen.", "30056"),
             ("Deróguese el Decreto Supremo N° 010-2010-PCM. Asimismo, la Ley N° 30056 regula el régimen.", "30056"),
             ("Deróganse la Ley N° 27444 y todas sus modificatorias, en lo que se opongan a la presente Ley.", "27444"),
+            ("Derógase la Ley N° 27444 y todas sus modificatorias, en la parte que se opongan a la presente.", "27444"),
             ("Deróguese la Ley N° 27444 en lo referente a tasas.", "27444"),
             ("Deróguese la Ley N° 27444 en cuanto contravenga la presente norma.", "27444"),
             ("Única.- Derogación parcial\nDeróguese la Ley N° 27444, Ley del Procedimiento.", "27444"),
