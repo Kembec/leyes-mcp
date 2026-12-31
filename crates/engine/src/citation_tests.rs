@@ -210,6 +210,8 @@ fn citations_inside_legal_text() {
             ("el 14 de julio de 1997, 2 años", ""),
             ("Resolución Ministerial N° 050-2013-TR", "rm:050-2013-tr"),
             ("la constitución de garantías", ""),
+            ("las disposiciones relativas a la constitución, organización y registro", ""),
+            ("conforme a la Constitución, organización y registro", "const:1993"),
         ],
     );
 }

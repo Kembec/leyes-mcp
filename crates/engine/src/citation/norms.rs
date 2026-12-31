@@ -133,7 +133,9 @@ impl Parser<'_> {
             if alias.acronym && self.word(to).starts_with("const") && self.gap(to).trim_matches(['.', ' ']).is_empty() {
                 continue;
             }
-            if alias.words == ["constitucion"] && self.is_incorporation(to) {
+            // Laws write the Constitución with a capital: «la constitución» is the act of setting something up.
+            let common = self.strict && self.raw(i).starts_with('c');
+            if alias.words == ["constitucion"] && (common || self.is_incorporation(to)) {
                 continue;
             }
             let kind = if alias.loose {

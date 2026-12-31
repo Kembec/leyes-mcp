@@ -3,6 +3,7 @@
 mod assemble;
 mod congress;
 mod elperuano;
+mod entities;
 mod identity;
 mod jsonl;
 mod legalize;
