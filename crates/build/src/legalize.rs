@@ -1,5 +1,6 @@
 //! Reader of the open corpus (`legalize-pe`): front matter to facts, and body to clean text.
 
+use crate::entities;
 use crate::identity;
 use crate::record::{Candidate, TextAt};
 use leyes_engine::model::{parse_day, Day, Have, Source, Status, TextQuality, NO_DATE};
@@ -59,7 +60,7 @@ pub fn read(path: &Path, file: &str, sha256: String, retrieved: Day) -> Result<C
         id: identity::id(&jurisdiction, who.rank, &who.number),
         rank: who.rank,
         number: who.number.to_uppercase(),
-        title: front.title,
+        title: entities::decode(&front.title).into_owned(),
         issuer: front.issuing_entity.unwrap_or_default(),
         jurisdiction,
         published,
@@ -102,7 +103,7 @@ pub fn body(file: &str, third_party: bool) -> String {
                 continue;
             }
         }
-        out.push_str(line);
+        out.push_str(&entities::decode(line));
         out.push('\n');
     }
     out

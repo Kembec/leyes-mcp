@@ -153,6 +153,16 @@ impl Tables {
     }
 }
 
+/// Only a law changes the Constitution: anything else that seems to was read wrong, and only names it.
+fn keep_the_constitution(norms: &[Norm], edges: &mut [Edge]) {
+    for edge in edges {
+        let [by, target] = [edge.from, edge.to].map(|n| norms[n as usize].rank);
+        if target == Rank::Const && !matches!(by, Rank::Const | Rank::Ley | Rank::LeyOrg) {
+            edge.relation = Relation::Cites;
+        }
+    }
+}
+
 /// Whether `a` was issued after `b`, or the same day: by date, or by the year or the order of their numbers when a
 /// source gives no date. `None` when nothing tells.
 fn not_older(a: &Norm, b: &Norm) -> Option<bool> {
@@ -240,6 +250,7 @@ pub fn write(target: &Path, merged: Vec<Merged>, denominators: Vec<String>, repo
     for (norm, span) in norms.iter().zip(spans) {
         report.norm(norm, &units[span]);
     }
+    keep_the_constitution(&norms, &mut edges);
     edges.iter().for_each(|e| report.edge(e.relation));
     let mut places = Vec::with_capacity(norms.len() + 1);
     for norm in &norms {
@@ -356,10 +367,8 @@ mod tests {
         assert_eq!(not_older(&old, &undated), None);
     }
 
-    #[test]
-    fn a_repeal_without_dates_still_counts() {
-        let mut norms = [norm(Rank::Ds, "004-2019-jus", NO_DATE), norm(Rank::Ds, "006-2026-jus", NO_DATE)];
-        let edge = |from, to| Edge {
+    fn edge(from: u32, to: u32) -> Edge {
+        Edge {
             from,
             to,
             to_label: leyes_engine::model::Label::NONE,
@@ -367,7 +376,24 @@ mod tests {
             evidence_at: 0,
             evidence_len: 0,
             relation: Relation::Repeals,
-        };
+        }
+    }
+
+    #[test]
+    fn only_a_law_changes_the_constitution() {
+        let norms = [
+            norm(Rank::Const, "1993", NO_DATE),
+            norm(Rank::Ds, "001-2026-produce", NO_DATE),
+            norm(Rank::Ley, "31988", NO_DATE),
+        ];
+        let mut edges = [edge(1, 0), edge(2, 0), edge(1, 2)];
+        keep_the_constitution(&norms, &mut edges);
+        assert_eq!(edges.map(|e| e.relation), [Relation::Cites, Relation::Repeals, Relation::Repeals]);
+    }
+
+    #[test]
+    fn a_repeal_without_dates_still_counts() {
+        let mut norms = [norm(Rank::Ds, "004-2019-jus", NO_DATE), norm(Rank::Ds, "006-2026-jus", NO_DATE)];
         apply_repeals(&mut norms, &[edge(1, 0), edge(0, 1)]);
         assert_eq!(norms.map(|n| n.status), [Status::Repealed, Status::Unknown]);
     }
