@@ -24,7 +24,7 @@ const PAGE: usize = 64 * 1024;
 const ENTRY: usize = 24;
 /// Uncompressed size of every text block but the last.
 const TEXT_BLOCK: usize = 32 * 1024;
-const CACHED_BLOCKS: usize = 16;
+const CACHED_BLOCKS: usize = 64;
 
 #[derive(Debug)]
 pub enum DataError {

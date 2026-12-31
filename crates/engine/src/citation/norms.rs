@@ -103,9 +103,18 @@ impl Parser<'_> {
             return None;
         }
         let first = text::sound(self.word(i));
-        let (_, alias) = SPOKEN.get(&first)?.iter().find(|(sounds, _)| {
-            sounds.iter().enumerate().skip(1).all(|(k, sound)| text::sound(self.word(i + k)) == *sound)
-                && (i + 1..i + sounds.len()).all(|k| self.joined(k))
+        let fits = |sounds: &[String], slips: usize| {
+            let mut left = slips;
+            let close = |(k, sound): (usize, &String)| {
+                let heard = text::sound(self.word(i + k));
+                heard == *sound || (left > 0 && text::lacks_a_letter(&heard, sound) && { left -= 1; true })
+            };
+            sounds.iter().enumerate().all(close) && (i + 1..i + sounds.len()).all(|k| self.joined(k))
+        };
+        let sounds_like = SPOKEN.get(&first).and_then(|names| names.iter().find(|(sounds, _)| fits(sounds, 0)));
+        let (_, alias) = sounds_like.or_else(|| {
+            let near = SPOKEN.iter().filter(|(sound, _)| **sound == first || text::lacks_a_letter(&first, sound));
+            near.flat_map(|(_, names)| names).filter(|(sounds, _)| fits(sounds, 1)).max_by_key(|(s, a)| (s.len(), &a.words))
         })?;
         let kind = if alias.loose { PieceKind::Loose } else { PieceKind::Name };
         Some((i + alias.words.len(), alias.norms.clone(), kind))
@@ -118,6 +127,10 @@ impl Parser<'_> {
                 continue;
             }
             if alias.acronym && self.strict && self.raw(i).bytes().any(|b| b.is_ascii_lowercase()) {
+                continue;
+            }
+            // «C.P. Const.» is the Código Procesal Constitucional, not the CP.
+            if alias.acronym && self.word(to).starts_with("const") && self.gap(to).trim_matches(['.', ' ']).is_empty() {
                 continue;
             }
             if alias.words == ["constitucion"] && self.is_incorporation(to) {

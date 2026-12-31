@@ -124,6 +124,17 @@ pub fn sound(folded: &str) -> String {
     out
 }
 
+/// Whether `typed` is `word`, a long one, with a letter missing after the first. An added or changed letter is
+/// not taken for a slip: it makes another word («maternidad» and «paternidad», «barcos» and «bancos»).
+pub fn lacks_a_letter(typed: &str, word: &str) -> bool {
+    let (typed, word) = (typed.as_bytes(), word.as_bytes());
+    if typed.len() < 6 || typed.len() + 1 != word.len() {
+        return false;
+    }
+    let at = typed.iter().zip(word).take_while(|(a, b)| a == b).count();
+    at > 0 && typed[at..] == word[at + 1..]
+}
+
 const STOPWORDS: &[&str] = &[
     "a", "al", "algo", "ante", "aquel", "aquella", "asi", "aun", "aunque", "bajo", "cada", "como",
     "con", "contra", "cual", "cuales", "cuando", "cuya", "cuyo", "cuyos", "de", "del", "desde",
@@ -166,6 +177,31 @@ pub fn term(folded: &str) -> Option<String> {
         return Some(folded.to_string());
     }
     Some(stem(folded))
+}
+
+/// The first two letters of a set of terms. A stem keeps those of its word, so a word that opens differently
+/// has none of the terms, and nobody needs to stem it to know.
+pub struct Openings([u32; 32]);
+
+impl Openings {
+    pub fn of<'a>(terms: impl Iterator<Item = &'a str>) -> Self {
+        let mut seen = [0; 32];
+        for term in terms {
+            if let [a, b, ..] = term.as_bytes() {
+                seen[usize::from(a & 31)] |= 1 << (b & 31);
+            }
+        }
+        Self(seen)
+    }
+
+    /// Whether the term of a folded word may be in the set. Numbers always may: they lose their leading zeros.
+    pub fn may_hold(&self, folded: &str) -> bool {
+        match folded.as_bytes() {
+            [b'0'..=b'9', ..] => true,
+            [a, b, ..] => self.0[usize::from(a & 31)] & (1 << (b & 31)) != 0,
+            _ => false,
+        }
+    }
 }
 
 fn vowel(b: u8) -> bool {
@@ -384,6 +420,35 @@ mod tests {
         ] {
             assert_eq!(stem(a), stem(b), "{a} / {b}");
         }
+    }
+
+    #[test]
+    fn only_a_missing_letter_is_a_slip() {
+        for (typed, word) in [("konsitusion", "konstitusion"), ("sosidades", "sosiedades"), ("tributari", "tributario")] {
+            assert!(lacks_a_letter(typed, word) && !lacks_a_letter(word, typed), "{typed} / {word}");
+        }
+        for (typed, word) in [("maternidad", "paternidad"), ("filiasion", "afiliasion"), ("pena", "penal"), ("", "a")] {
+            assert!(!lacks_a_letter(typed, word), "{typed} / {word}");
+        }
+    }
+
+    #[test]
+    fn a_word_opens_like_its_term() {
+        let roots = ["", "a", "ab", "abr", "arr", "co", "cont", "de", "despid", "ex", "ig", "ley", "oi", "segu", "un"];
+        let endings = [PRONOUNS, NOUN_SUFFIXES, Y_VERB_SUFFIXES, VERB_SUFFIXES, E_VERB_SUFFIXES].concat();
+        let more = ["logia", "uciones", "encias", "amente", "ivamente", "mente", "abilidad", "guemos", "osos", "e"];
+        for root in roots {
+            for middle in ["", "ar", "iend", "u"] {
+                for ending in endings.iter().chain(&more) {
+                    let word = format!("{root}{middle}{ending}");
+                    if let Some(term) = term(&word) {
+                        assert!(Openings::of([term.as_str()].into_iter()).may_hold(&word), "{word} / {term}");
+                    }
+                }
+            }
+        }
+        let open = Openings::of(["contrat", "7"].into_iter());
+        assert!(open.may_hold("007") && open.may_hold("contratos") && !open.may_hold("arrendatario"));
     }
 
     #[test]

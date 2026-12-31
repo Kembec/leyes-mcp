@@ -3,7 +3,7 @@
 //! One parser, two modes. [`parse`] reads a question, where `CC 1351` is a citation. [`parse_strict`]
 //! reads legal text, where a bare number is not one: it asks for a marker such as `artículo` or `Ley N°`.
 
-use crate::lexicon::NormRef;
+use crate::lexicon::{NormRef, ALIASES};
 use crate::model::Label;
 use crate::text;
 
@@ -110,6 +110,14 @@ const UNITS: &[&str] = &[
     "mil",
     "millones",
 ];
+/// Words people shorten inside the name of a norm.
+const SHORT: &[(&str, &str)] = &[
+    ("cod", "codigo"),
+    ("gral", "general"),
+    ("org", "organica"),
+    ("proc", "procesal"),
+    ("trib", "tributario"),
+];
 const LINKS: &[&str] = &["de", "del", "la", "el", "los", "las"];
 
 impl<'a> Parser<'a> {
@@ -125,11 +133,44 @@ impl<'a> Parser<'a> {
                 word: (from, folded.len()),
             });
         });
-        Parser {
+        let mut parser = Parser {
             text,
             folded,
             toks,
             strict,
+        };
+        if !strict {
+            parser.complete();
+        }
+        parser
+    }
+
+    /// People write names short: «C.T.» is CT and «ley gral» is «ley general».
+    fn complete(&mut self) {
+        let mut i = 0;
+        while i < self.toks.len() {
+            let letter = |k: usize| self.word(k).len() == 1 && self.word(k).as_bytes()[0].is_ascii_alphabetic();
+            let mut to = i;
+            while letter(to) && (to == i || self.gap(to) == ".") {
+                to += 1;
+            }
+            // «C.P.Const.» is not CP, and «R.L.I.R.» is not LIR: the letters count all together or not at all.
+            let run = to;
+            let joined: String = (i..to).map(|k| self.word(k)).collect();
+            let known = to > i + 1 && self.gap(to) != "." && ALIASES.get(joined.as_str()).is_some_and(|names| names.iter().any(|a| a.acronym));
+            let written = if known {
+                Some(joined)
+            } else {
+                to = i + 1;
+                SHORT.iter().find(|(short, _)| *short == self.word(i)).map(|(_, whole)| (*whole).to_string())
+            };
+            if let Some(word) = written {
+                let from = self.folded.len();
+                self.folded.push_str(&word);
+                let (start, end) = (self.toks[i].start, self.toks[to - 1].end);
+                self.toks.splice(i..to, [Tok { start, end, word: (from, self.folded.len()) }]);
+            }
+            i = if known { i + 1 } else { run.max(i + 1) };
         }
     }
 
