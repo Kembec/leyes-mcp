@@ -17,13 +17,24 @@ function canonical(value: unknown, depth = 0): string {
 	return `{${entries.join(",")}}`;
 }
 
-/** Key of a `tools/call` answer, or null when the call is not cacheable. */
+/** What the answer depends on, apart from the program and its data; nothing if the message is not cacheable. */
+function question({ method, params }: RpcMessage): Record<string, unknown> | undefined {
+	if (method === "tools/list") return { method };
+	if (method === "initialize") {
+		const version = params?.protocolVersion;
+		return { method, protocolVersion: typeof version === "string" ? version : null };
+	}
+	if (method !== "tools/call" || typeof params?.name !== "string") return undefined;
+	return { method, name: params.name, arguments: params.arguments ?? {} };
+}
+
+/** Key of an answer, or null when the message is not cacheable. `dataVersion` changes with every image. */
 export async function cacheKey(message: RpcMessage, dataVersion: string): Promise<string | null> {
-	const name = message.params?.name;
-	if (message.method !== "tools/call" || typeof name !== "string") return null;
+	const asked = question(message);
+	if (!asked) return null;
 	let text: string;
 	try {
-		text = canonical({ name, arguments: message.params?.arguments ?? {}, dataVersion });
+		text = canonical({ ...asked, dataVersion });
 	} catch {
 		return null;
 	}
