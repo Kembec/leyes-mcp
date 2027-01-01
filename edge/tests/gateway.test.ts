@@ -351,10 +351,12 @@ describe("cache", () => {
 	});
 
 	test("a version left as in the template closes the service", async () => {
-		const { send, settings, spent } = setup();
-		settings.DATA_VERSION = "<DATA_VERSION>";
-		expect((await send(call(1))).status).toBe(503);
-		expect(spent.backend).toHaveLength(0);
+		for (const version of ["<DATA_VERSION>", "", undefined]) {
+			const { send, settings, spent } = setup();
+			Object.assign(settings, { DATA_VERSION: version });
+			expect((await send(call(1))).status).toBe(503);
+			expect(spent.backend).toHaveLength(0);
+		}
 	});
 
 	test("a new data version misses", async () => {

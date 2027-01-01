@@ -93,6 +93,14 @@ describe("identity", () => {
 		expect(await identity.get()).toStartWith("h.");
 	});
 
+	test("waits for the exchange of another request with a clock of its own", async () => {
+		const { identity, asked, clock } = setup();
+		// What a cancelled request leaves behind: a promise that never settles, 40 ms before it is given up.
+		Object.assign(identity, { pending: { token: new Promise(() => {}), since: clock.now - 4_960 } });
+		expect(await identity.get()).toStartWith("h.");
+		expect(asked).toHaveLength(1);
+	});
+
 	test("one that waited for an exchange that failed does its own", async () => {
 		let calls = 0;
 		const { identity } = setup(async () => {

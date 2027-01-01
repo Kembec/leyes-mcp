@@ -65,10 +65,11 @@ export class Identity implements TokenSource {
 		const time = this.now();
 		if (this.current && time < this.current.until - RENEW_BEFORE_MS) return this.current.token;
 		// The runtime may cancel the request that began an exchange, and then its promise never settles or rejects at once:
-		// an old one is not waited for, and a failed one is tried again here.
-		if (this.pending && time - this.pending.since < TOKEN_TIMEOUT_MS) {
+		// it is waited for with a clock of this request, and then tried again here.
+		const left = this.pending ? this.pending.since + TOKEN_TIMEOUT_MS - time : 0;
+		if (this.pending && left > 0) {
 			try {
-				return await this.pending.token;
+				return await within(left, this.pending.token);
 			} catch {
 				// Goes on with an exchange of its own.
 			}
