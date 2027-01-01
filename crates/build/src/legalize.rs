@@ -2,15 +2,25 @@
 
 use crate::entities;
 use crate::identity;
-use crate::record::{Candidate, TextAt};
+use crate::record::{Candidate, Origin, TextAt};
 use leyes_engine::model::{parse_day, Day, Have, Source, Status, TextQuality, NO_DATE};
 use serde::Deserialize;
 use std::path::Path;
 
 /// Date the corpus puts on texts it summarised instead of copying.
 const SUMMARISED: &str = "2024-01-01";
-/// Its text is the 2019 single ordered text, with other article numbers.
-const WRONG_TEXT: &str = "LEY-27444-2001";
+/// Files whose text is another norm's, and that norm. An article of it cited under the file's number would
+/// be a false quotation, as single ordered texts number their articles anew.
+const WRONG_TEXT: &[(&str, &str)] = &[
+    ("DL-25593-1992", "Decreto Supremo 010-2003-TR"),
+    ("DLEG-1149-2012", "Decreto Supremo 006-2024-IN"),
+    ("DLEG-1192-2015", "Decreto Supremo 015-2020-VIVIENDA"),
+    ("DLEG-650-1991", "Decreto Supremo 001-97-TR"),
+    ("DLEG-776-1993", "Decreto Supremo 156-2004-EF"),
+    ("DLEG-854-1996", "Decreto Supremo 007-2002-TR"),
+    ("LEY-27444-2001", "Decreto Supremo 004-2019-JUS"),
+    ("LEY-27584-2001", "Decreto Supremo 011-2019-JUS"),
+];
 
 #[derive(Debug, Deserialize)]
 struct Front {
@@ -39,23 +49,31 @@ pub fn read(path: &Path, file: &str, sha256: String, retrieved: Day) -> Result<C
     let day = |d: &Option<String>| d.as_deref().and_then(parse_day).unwrap_or(NO_DATE);
     let published = day(&front.publication_date);
     let url = front.source.unwrap_or_default();
+    if numbered_by_upload(&url, &who.number) {
+        return Err("number taken from the address of the file, not from the norm");
+    }
     let third_party = url.contains("lpderecho.pe");
+    // The gazette's page around the norm, with its columns out of order: cutting by headings loses articles.
+    let whole_page = url.contains("epdoc2.elperuano.pe");
     let mut notes = Vec::new();
-    if url.contains("spij.minjus.gob.pe") {
+    let summarised = front.last_updated.as_deref() == Some(SUMMARISED) && published != day(&front.last_updated);
+    let wrong = WRONG_TEXT.iter().find(|(file, _)| *file == front.identifier).map(|(_, held)| held);
+    let without_text = summarised || wrong.is_some();
+    if url.contains("spij.minjus.gob.pe") && !without_text {
         notes.push("Texto de SPIJ recogido por legalize-pe, con corte a junio de 2026.".to_string());
     }
-    if third_party {
+    if third_party && !without_text {
         notes.push("Copia no oficial, tomada de lpderecho.pe.".to_string());
     }
-    let summarised = front.last_updated.as_deref() == Some(SUMMARISED) && published != day(&front.last_updated);
+    if whole_page && !without_text {
+        notes.push("Tomado de la página completa del diario: puede traer artículos de normas vecinas. Confírmalo en el enlace.".to_string());
+    }
     if summarised {
         notes.push("La fuente solo tiene un resumen; aquí no se muestra como texto de la norma.".to_string());
     }
-    let wrong = front.identifier == WRONG_TEXT;
-    if wrong {
-        notes.push("La fuente guarda bajo este número el TUO de 2019, no el texto de la ley.".to_string());
+    if let Some(held) = wrong {
+        notes.push(format!("La fuente guarda bajo este número el texto de otra norma: {held}. Aquí no se muestra como propio."));
     }
-    let without_text = summarised || wrong;
     Ok(Candidate {
         id: identity::id(&jurisdiction, who.rank, &who.number),
         rank: who.rank,
@@ -77,7 +95,11 @@ pub fn read(path: &Path, file: &str, sha256: String, retrieved: Day) -> Result<C
             updated: NO_DATE,
             quality: if without_text { TextQuality::None } else { TextQuality::Native },
         },
-        unofficial: third_party,
+        origin: match (whole_page, third_party) {
+            (true, _) => Origin::Page,
+            (false, true) => Origin::Copy,
+            (false, false) => Origin::Published,
+        },
         volume: who.volume,
         text: if without_text {
             TextAt::None
@@ -85,6 +107,15 @@ pub fn read(path: &Path, file: &str, sha256: String, retrieved: Day) -> Result<C
             TextAt::Legalize { path: path.to_path_buf(), third_party }
         },
         notes,
+    })
+}
+
+/// Some files are numbered after the upload they came from: `…/file/4393991/30908-LEY.pdf` as Law 43939. The corpus
+/// holds those norms under their own number too.
+fn numbered_by_upload(url: &str, number: &str) -> bool {
+    url.split_once("www.gob.pe/uploads/document/file/").is_some_and(|(_, upload)| {
+        let id = upload.split('/').next().unwrap_or_default();
+        number.len() >= 5 && id.starts_with(number)
     })
 }
 
@@ -130,6 +161,33 @@ mod tests {
         let c = read(Path::new("x.md"), &file("LEY-26702-1996", "ley", SUMMARISED), String::new(), 0).unwrap();
         assert!(matches!(c.text, TextAt::None));
         assert!(read(Path::new("x.md"), &file("ARTICULO-1", "articulo", "2023-01-01"), String::new(), 0).is_err());
+    }
+
+    #[test]
+    fn a_text_kept_under_the_number_of_another_norm_is_not_served_as_its_own() {
+        for (id, rank, held) in [("LEY-27584-2001", "ley", "011-2019-JUS"), ("DLEG-854-1996", "decreto_legislativo", "007-2002-TR")] {
+            let c = read(Path::new("x.md"), &file(id, rank, "2026-04-05"), String::new(), 0).unwrap();
+            assert!(matches!((&c.text, c.have), (TextAt::None, Have::Metadata)), "{id}");
+            assert!(c.notes.len() == 1 && c.notes[0].contains(held), "{id}: {:?}", c.notes);
+        }
+    }
+
+    #[test]
+    fn a_number_taken_from_the_address_of_the_file_is_refused() {
+        let from = |id: &str| {
+            let text = file(id, "ley", "2026-04-05");
+            let url = "cdn.www.gob.pe/uploads/document/file/4393991/30908-LEY.pdf";
+            read(Path::new("x.md"), &text.replace("spij.minjus.gob.pe/x", url), String::new(), 0)
+        };
+        assert!(from("LEY-43939-2019").is_err());
+        assert!(from("LEY-30908-2019").is_ok());
+    }
+
+    #[test]
+    fn a_whole_page_of_the_gazette_is_the_last_resort_and_says_so() {
+        let text = file("LEY-32267-2025", "ley", "2026-04-07").replace("spij.minjus.gob.pe", "epdoc2.elperuano.pe");
+        let c = read(Path::new("x.md"), &text, String::new(), 0).unwrap();
+        assert!(c.origin == Origin::Page && c.notes.iter().any(|n| n.contains("normas vecinas")));
     }
 
     #[test]

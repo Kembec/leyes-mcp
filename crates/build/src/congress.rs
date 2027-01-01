@@ -3,7 +3,7 @@
 //! Laws, decree-laws and legislative resolutions share one numbering there, so the text says which it is.
 
 use crate::identity;
-use crate::record::{Candidate, TextAt};
+use crate::record::{Candidate, Origin, TextAt};
 use crate::sources::Loaded;
 use anyhow::{Context, Result};
 use leyes_engine::model::{day_from_ymd, format_day, parse_day, Day, Have, Rank, Source, Status, TextQuality, NO_DATE};
@@ -94,7 +94,7 @@ fn candidate(scan: Scan) -> Result<Candidate, &'static str> {
                 (true, false) => TextQuality::Ocr,
             },
         },
-        unofficial: false,
+        origin: Origin::Published,
         volume: 0,
         text: if readable {
             TextAt::Packed(zstd::encode_all(text.as_bytes(), 3).map_err(|_| "text not packed")?)

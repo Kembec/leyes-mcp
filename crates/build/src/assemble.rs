@@ -2,7 +2,7 @@
 
 use crate::identity;
 use crate::prepare::{self, Prepared, Volume};
-use crate::record::Merged;
+use crate::record::{Merged, TextAt};
 use crate::relations::Said;
 use crate::report::Report;
 use anyhow::{Context, Result};
@@ -295,7 +295,9 @@ fn facts(norm: &Merged, has_units: bool) -> Norm {
     let first = &all[0];
     let with_status = all.iter().find(|c| c.status != Status::Unknown);
     let mut notes: Vec<String> = Vec::new();
-    for note in all[..norm.volumes].iter().flat_map(|c| &c.notes) {
+    // Without any text every source counts: one may say where to read it.
+    let telling = if matches!(first.text, TextAt::None) { all.len() } else { norm.volumes };
+    for note in all[..telling].iter().flat_map(|c| &c.notes) {
         if !notes.contains(note) {
             notes.push(note.clone());
         }
@@ -353,6 +355,17 @@ mod tests {
             sources: Vec::new(),
             notes: Vec::new(),
         }
+    }
+
+    #[test]
+    fn a_norm_without_text_keeps_what_every_source_says_of_it() {
+        let mut listed = crate::record::tests::candidate("pe:dleg:854", "a");
+        listed.text = TextAt::None;
+        let mut withheld = crate::record::tests::candidate("pe:dleg:854", "b");
+        withheld.text = TextAt::None;
+        withheld.notes = vec!["Léelo en otro decreto.".into()];
+        let merged = crate::record::merge(vec![withheld.clone(), listed]);
+        assert_eq!(facts(&merged[0], false).notes, withheld.notes);
     }
 
     #[test]

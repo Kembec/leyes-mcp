@@ -15,6 +15,16 @@ pub enum TextAt {
     None,
 }
 
+/// How far a text can be relied on, the best first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Origin {
+    Published,
+    /// A third party's copy of the norm.
+    Copy,
+    /// A page of the gazette that mixes the norm with its neighbours.
+    Page,
+}
+
 #[derive(Debug, Clone)]
 pub struct Candidate {
     pub id: String,
@@ -28,8 +38,8 @@ pub struct Candidate {
     pub status_basis: String,
     pub have: Have,
     pub source: Source,
-    /// Not an official publication: only used when nothing else has the norm.
-    pub unofficial: bool,
+    /// Anything but `Published` is only used when nothing else has the norm.
+    pub origin: Origin,
     /// Position of this file when a source splits one norm across several; 0 when it does not.
     pub volume: u8,
     pub text: TextAt,
@@ -37,11 +47,11 @@ pub struct Candidate {
 }
 
 impl Candidate {
-    /// Lower is better: has text, official, consolidated, native.
-    fn tier(&self) -> (bool, bool, bool, bool) {
+    /// Lower is better: has text, origin, consolidated, native.
+    fn tier(&self) -> (bool, Origin, bool, bool) {
         (
             matches!(self.text, TextAt::None),
-            self.unofficial,
+            self.origin,
             self.source.consolidated != Some(true),
             self.source.quality != TextQuality::Native,
         )
@@ -123,7 +133,7 @@ pub mod tests {
                 updated: NO_DATE,
                 quality: TextQuality::Native,
             },
-            unofficial: false,
+            origin: Origin::Published,
             volume: 0,
             text: TextAt::Packed(Vec::new()),
             notes: Vec::new(),

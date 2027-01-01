@@ -31,6 +31,9 @@ const FIXED: &[(u32, Rank, &str)] = &[
     (120_045, Rank::Rl, "004-2025-2026-cr"),
 ];
 
+/// A number that is not the principal one and that the title of its own entry contradicts: entry, printed, meant.
+const MISPRINTED: &[(u32, &str, &str)] = &[(14, "27587", "27584")];
+
 pub fn url(id: u32) -> String {
     format!("https://diariooficial.elperuano.pe/Normas/obtenerDocumento?idNorma={id}")
 }
@@ -45,6 +48,9 @@ pub fn norms(entry: &Entry) -> Vec<NormRef> {
         if let Some(best) = cite.norms.into_iter().next().filter(|n| !out.contains(n)) {
             out.push(best);
         }
+    }
+    for (_, printed, meant) in MISPRINTED.iter().filter(|m| m.0 == entry.id_norma) {
+        out.iter_mut().filter(|n| n.1 == *printed).for_each(|n| n.1 = (*meant).to_string());
     }
     if is_ordered_text(entry) {
         // The ordered text belongs to the decree that approved it, not to the law it orders.
@@ -95,6 +101,8 @@ mod tests {
     #[test]
     fn a_misprinted_number_is_corrected_and_a_guide_is_no_norm() {
         assert_eq!(norms(&entry(100_009, "LEY GENERAL", "LEY N° 26102"))[0].1, "26702");
+        let ordered = entry(14, "TEXTO ÚNICO ORDENADO DE LA LEY 27584", "DECRETO SUPREMO Nº 011-2019-JUS  LEY 27587");
+        assert_eq!(norms(&ordered), [(Rank::Ds, "011-2019-jus".into()), (Rank::Ley, "27584".into())]);
         assert!(norms(&entry(120_046, "GUÍA DEL LECTOR", "Guía 00")).is_empty());
     }
 

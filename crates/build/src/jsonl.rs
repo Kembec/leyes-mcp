@@ -1,6 +1,6 @@
 //! Reader of the records and the coverage ledger of `docs/contract.md`.
 
-use crate::record::{Candidate, TextAt};
+use crate::record::{Candidate, Origin, TextAt};
 use crate::sources::Loaded;
 use anyhow::{Context, Result};
 use leyes_engine::model::{parse_day, Have, Rank, Source, Status, TextQuality, NO_DATE};
@@ -109,7 +109,7 @@ fn candidate(r: Record) -> Option<Candidate> {
             updated: NO_DATE,
             quality: if text.is_some() { TextQuality::from_slug(&r.text_quality)? } else { TextQuality::None },
         },
-        unofficial: false,
+        origin: Origin::Published,
         volume: 0,
         text: packed,
         notes: Vec::new(),
@@ -138,7 +138,7 @@ fn listed(l: Listed) -> Option<Candidate> {
             updated: NO_DATE,
             quality: TextQuality::None,
         },
-        unofficial: false,
+        origin: Origin::Published,
         volume: 0,
         text: TextAt::None,
         notes: Vec::new(),

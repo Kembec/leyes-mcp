@@ -17,10 +17,10 @@ impl Engine {
         };
         let number = match self.resolve(&cite, citation)? {
             Ok((number, _)) => number,
-            // The relations of a norm whose text is not held are still known.
-            Err(NotServed::TextNotHeld { citation, norm }) => {
+            // The relations of a norm whose text is not held are still known. Its notes go with the norm.
+            Err(NotServed::TextNotHeld { citation, norm, .. }) => {
                 let number = self.tables.norm_number(&norm.id);
-                answer.unserved.push(NotServed::TextNotHeld { citation, norm });
+                answer.unserved.push(NotServed::TextNotHeld { citation, norm, notes: Vec::new() });
                 match number {
                     Some(number) => number,
                     None => return Ok(answer),

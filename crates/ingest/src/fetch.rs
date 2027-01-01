@@ -105,7 +105,10 @@ fn pending(layout: &Layout, wanted: u8, sel: &Selection, done: &HashSet<String>)
     let mut out = Vec::new();
     index::for_each(layout, |hit| {
         let date = hit.date.as_deref().unwrap_or("");
-        let selected = tier(norm::rank(&hit.kind, &hit.issuer)) == Some(wanted)
+        // Without kind nor number only its text tells what it is, and some are legislative decrees.
+        let unnamed = hit.kind.trim().is_empty() && !hit.has_number();
+        let priority = if unnamed { Some(1) } else { tier(norm::rank(&hit.kind, &hit.issuer)) };
+        let selected = priority == Some(wanted)
             && (wanted == 1 || date >= sel.since.as_str())
             && sel.year.as_deref().is_none_or(|y| date.starts_with(y))
             && !done.contains(&hit.op);

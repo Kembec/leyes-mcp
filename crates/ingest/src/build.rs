@@ -59,8 +59,16 @@ fn entries(layout: &Layout) -> Result<Vec<Entry>> {
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or_default();
+    let printed = headings(layout)?;
     let mut out = Vec::new();
     index::for_each(layout, |mut hit| {
+        if let Some((kind, number)) = printed.get(&hit.op) {
+            // What the norm prints only completes the listing: another kind in the text is not this norm's heading.
+            if hit.kind.trim().is_empty() || norm::fold(&hit.kind) == *kind {
+                hit.kind = (*kind).to_string();
+                hit.number.clone_from(number);
+            }
+        }
         if hit.issuer.is_empty() {
             hit.issuer = names.get(&hit.sector).cloned().unwrap_or_default();
         }
@@ -70,6 +78,28 @@ fn entries(layout: &Layout) -> Result<Vec<Entry>> {
         out.push(Entry { rank, number, base, hit });
     })?;
     out.sort_by(|a, b| a.hit.date.cmp(&b.hit.date).then_with(|| a.hit.op.cmp(&b.hit.op)));
+    Ok(out)
+}
+
+/// Kind and number printed by the texts whose listing entry has no number.
+fn headings(layout: &Layout) -> Result<HashMap<String, (&'static str, String)>> {
+    let mut unnumbered = HashSet::new();
+    index::for_each(layout, |hit| {
+        if !hit.has_number() {
+            unnumbered.insert(hit.op);
+        }
+    })?;
+    let mut out = HashMap::new();
+    for path in store::files(&layout.texts())? {
+        store::read_checkpointed::<Stored>(&path, |s| {
+            if !unnumbered.contains(&s.op) {
+                return;
+            }
+            if let Some(heading) = s.text.as_deref().and_then(norm::heading) {
+                out.insert(s.op, heading);
+            }
+        })?;
+    }
     Ok(out)
 }
 
