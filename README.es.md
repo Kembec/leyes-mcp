@@ -173,6 +173,10 @@ Las descargas de El Peruano y del Congreso hacen una solicitud por segundo y tar
 comando y continúan. Los demás comandos de `leyes-ingest`, incluida la actualización diaria, están en
 [crates/ingest/README.md](crates/ingest/README.md).
 
+Para usar las normas a medida que llegan, `scripts/refresh.sh data 6` arma `data/leyes.data` cada 6 horas hasta que
+terminen las descargas. Solo reemplaza el archivo en uso si al menos 78 de las 90 preguntas de desarrollo siguen
+encontrando su artículo.
+
 ## Servidor HTTP
 
 ```bash
