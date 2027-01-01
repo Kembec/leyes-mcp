@@ -27,7 +27,7 @@ fi
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/congress.XXXXXX") || exit 1
 # Readers for the next batch: three at full speed while there is less work than cores, two in the background if not.
 choose_readers() {
-  if [ "$(sysctl -n vm.loadavg | awk -v cores="$(sysctl -n hw.ncpu)" '{gsub(",",".",$2); print ($2 < cores)}')" = 1 ]; then
+  if [ "$(sysctl -n vm.loadavg | awk -v cores="$(sysctl -n hw.ncpu)" '{gsub(",",".",$2); print ($2+0 < cores+0)}')" = 1 ]; then
     workers=3; export OCR_IDLE_MACHINE=1
   else
     workers=2; unset OCR_IDLE_MACHINE
