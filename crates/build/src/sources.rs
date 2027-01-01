@@ -1,6 +1,6 @@
 //! Walks the raw sources and turns every document into a candidate, or into a counted exclusion.
 
-use crate::record::{Candidate, TextAt};
+use crate::record::{Candidate, Origin, TextAt};
 use crate::split::{split, Part};
 use crate::{congress, elperuano, identity, jsonl, legalize};
 use anyhow::{Context, Result};
@@ -130,7 +130,7 @@ fn updated_editions(root: &Path, out: &mut Loaded) -> Result<()> {
                     updated: edition,
                     quality: if has_text { TextQuality::Native } else { TextQuality::None },
                 },
-                last_resort: false,
+                origin: Origin::Published,
                 volume: 0,
                 text: if has_text { TextAt::ElPeruano { path: path.clone(), part } } else { TextAt::None },
                 notes,

@@ -2,7 +2,7 @@
 
 use crate::entities;
 use crate::identity;
-use crate::record::{Candidate, TextAt};
+use crate::record::{Candidate, Origin, TextAt};
 use leyes_engine::model::{parse_day, Day, Have, Source, Status, TextQuality, NO_DATE};
 use serde::Deserialize;
 use std::path::Path;
@@ -49,6 +49,9 @@ pub fn read(path: &Path, file: &str, sha256: String, retrieved: Day) -> Result<C
     let day = |d: &Option<String>| d.as_deref().and_then(parse_day).unwrap_or(NO_DATE);
     let published = day(&front.publication_date);
     let url = front.source.unwrap_or_default();
+    if numbered_by_upload(&url, &who.number) {
+        return Err("number taken from the address of the file, not from the norm");
+    }
     let third_party = url.contains("lpderecho.pe");
     // The gazette's page around the norm, with its columns out of order: cutting by headings loses articles.
     let whole_page = url.contains("epdoc2.elperuano.pe");
@@ -92,7 +95,11 @@ pub fn read(path: &Path, file: &str, sha256: String, retrieved: Day) -> Result<C
             updated: NO_DATE,
             quality: if without_text { TextQuality::None } else { TextQuality::Native },
         },
-        last_resort: third_party || whole_page,
+        origin: match (whole_page, third_party) {
+            (true, _) => Origin::Page,
+            (false, true) => Origin::Copy,
+            (false, false) => Origin::Published,
+        },
         volume: who.volume,
         text: if without_text {
             TextAt::None
@@ -100,6 +107,15 @@ pub fn read(path: &Path, file: &str, sha256: String, retrieved: Day) -> Result<C
             TextAt::Legalize { path: path.to_path_buf(), third_party }
         },
         notes,
+    })
+}
+
+/// Some files are numbered after the upload they came from: `…/file/4393991/30908-LEY.pdf` as Law 43939. The corpus
+/// holds those norms under their own number too.
+fn numbered_by_upload(url: &str, number: &str) -> bool {
+    url.split_once("www.gob.pe/uploads/document/file/").is_some_and(|(_, upload)| {
+        let id = upload.split('/').next().unwrap_or_default();
+        number.len() >= 5 && id.starts_with(number)
     })
 }
 
@@ -157,10 +173,21 @@ mod tests {
     }
 
     #[test]
+    fn a_number_taken_from_the_address_of_the_file_is_refused() {
+        let from = |id: &str| {
+            let text = file(id, "ley", "2026-04-05");
+            let url = "cdn.www.gob.pe/uploads/document/file/4393991/30908-LEY.pdf";
+            read(Path::new("x.md"), &text.replace("spij.minjus.gob.pe/x", url), String::new(), 0)
+        };
+        assert!(from("LEY-43939-2019").is_err());
+        assert!(from("LEY-30908-2019").is_ok());
+    }
+
+    #[test]
     fn a_whole_page_of_the_gazette_is_the_last_resort_and_says_so() {
         let text = file("LEY-32267-2025", "ley", "2026-04-07").replace("spij.minjus.gob.pe", "epdoc2.elperuano.pe");
         let c = read(Path::new("x.md"), &text, String::new(), 0).unwrap();
-        assert!(c.last_resort && c.notes.iter().any(|n| n.contains("normas vecinas")));
+        assert!(c.origin == Origin::Page && c.notes.iter().any(|n| n.contains("normas vecinas")));
     }
 
     #[test]

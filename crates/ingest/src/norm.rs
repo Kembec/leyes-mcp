@@ -70,8 +70,11 @@ pub fn heading(text: &str) -> Option<(&'static str, String)> {
         let kind = HEADED.into_iter().find(|k| {
             folded.strip_prefix(k).is_some_and(|rest| rest.is_empty() || (rest.starts_with(' ') && is_number(rest)))
         })?;
-        let printed = if folded == kind { *lines.get(i + 1)? } else { &line[line.rfind(['N', 'n'])?..] };
-        is_number(&fold(printed)).then(|| (kind, printed.to_string()))
+        let printed = match line.split_whitespace().skip(kind.split(' ').count()).collect::<Vec<_>>() {
+            alone if alone.is_empty() => lines.get(i + 1)?.to_string(),
+            rest => rest.join(" "),
+        };
+        is_number(&fold(&printed)).then_some((kind, printed))
     })
 }
 
@@ -133,6 +136,8 @@ mod tests {
         assert_eq!(heading(law), Some(("LEY", "Nº 32557".into())));
         let decree = "Decreto Supremo que modifica el Reglamento de la Ley N° 28529, aprobado por Decreto Supremo N° \
                       004-2010-MINCETUR\nDECRETO SUPREMO\nN° 001-2026-MINCETUR\nEL PRESIDENTE";
+        let in_one_line = "DECRETO SUPREMO N° 001-2025-MINAM\nEL PRESIDENTE";
+        assert_eq!(heading(in_one_line), Some(("DECRETO SUPREMO", "N° 001-2025-MINAM".into())));
         assert_eq!(heading(decree), Some(("DECRETO SUPREMO", "N° 001-2026-MINCETUR".into())));
     }
 
