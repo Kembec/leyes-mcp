@@ -1,7 +1,7 @@
 //! Streamable HTTP transport of MCP: no sessions, no event streams.
 
 use std::io::{self, Read};
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, TcpListener};
 use std::sync::mpsc::{sync_channel, TrySendError};
 use std::sync::Mutex;
 use std::thread;
@@ -11,6 +11,7 @@ use leyes_engine::Engine;
 use serde_json::{json, Value};
 use tiny_http::{Header, Method, Request, Response, Server};
 
+use crate::compress;
 use crate::limit::{client_key, Limiter};
 use crate::options::HttpOptions;
 use crate::protocol;
@@ -40,6 +41,20 @@ impl Reply {
     fn with(mut self, name: &'static str, value: impl Into<String>) -> Self {
         self.headers.push((name, value.into()));
         self
+    }
+
+    /// Compresses a large body if the client can read it, and says how many bytes the body takes on the network: a
+    /// proxy that decompresses on its own could not count them.
+    fn packed(mut self, accepted: Option<&str>) -> Self {
+        if self.body.len() > compress::MOST_PLAIN {
+            self = self.with("Vary", "Accept-Encoding");
+            if let Some(Ok(body)) = accepted.filter(|a| compress::accepts_gzip(a)).map(|_| compress::gzip(&self.body)) {
+                self.body = body;
+                self = self.with("Content-Encoding", "gzip");
+            }
+        }
+        let bytes = self.body.len().to_string();
+        self.with("X-Body-Bytes", bytes)
     }
 
     fn send(self, request: Request) {
@@ -198,6 +213,7 @@ fn finish(mut request: Request, reply: Reply) {
         // A body without end must not hold the thread. What is left over is read as a bad request and closes it.
         let _ = io::copy(&mut request.as_reader().take(MOST_DISCARDED), &mut io::sink());
     }
+    let reply = reply.packed(header(&request, "Accept-Encoding"));
     reply.send(request);
 }
 
@@ -205,8 +221,16 @@ fn busy(request: Request) {
     finish(request, Reply::empty(503).with("Retry-After", "1"));
 }
 
+/// Headers and body leave in two writes. Without this the second waits 40 ms for the other side to confirm the first.
+/// Accepted connections inherit it from the listener.
+fn listen(address: &str) -> io::Result<Server> {
+    let listener = TcpListener::bind(address)?;
+    socket2::SockRef::from(&listener).set_tcp_nodelay(true)?;
+    Server::from_listener(listener, None).map_err(io::Error::other)
+}
+
 pub fn serve(engine: &Engine, options: &HttpOptions) -> io::Result<()> {
-    let server = Server::http(options.address.as_str()).map_err(io::Error::other)?;
+    let server = listen(&options.address)?;
     let limiter = Limiter::new(options.per_minute, options.burst, MOST_CLIENTS, Instant::now());
     let service = Service { engine, options, limiter: Mutex::new(limiter) };
     let (work, waiting) = sync_channel::<Request>(options.queue);

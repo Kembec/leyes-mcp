@@ -1,14 +1,30 @@
 import { describe, expect, test } from "bun:test";
+import { backendOrigin } from "../src/backend";
+import type { Grant, Spent } from "../src/budget";
 import { clientKey } from "../src/client-key";
 import { handle, type Dependencies, type GatewaySettings } from "../src/gateway";
 
-function setup(options: { backend?: (r: Request) => Promise<Response>; client?: number; global?: number } = {}) {
+interface Options {
+	backend?: (r: Request) => Promise<Response>;
+	client?: number;
+	global?: number;
+	take?: () => Promise<Grant>;
+	settle?: (spent: Spent) => Promise<void>;
+	token?: () => Promise<string>;
+}
+
+function setup(options: Options = {}) {
 	const spent = { client: [] as number[], global: 0, backend: [] as Request[] };
+	const day = { taken: 0, settled: [] as Spent[], renewed: [] as string[] };
+	const deferred: Promise<unknown>[] = [];
 	const saved = new Map<string, Response>();
 	let clientLeft = options.client ?? 60;
 	let globalLeft = options.global ?? 1200;
 	const settings: GatewaySettings = {
-		EDGE_KEY: "test-key",
+		BACKEND_URL: "https://laws.example.run.app",
+		DAILY_REQUESTS: "10",
+		DAILY_SECONDS: "10",
+		DAILY_MEGABYTES: "1",
 		DATA_VERSION: "1",
 		REPO_URL: "https://example.org/repo",
 		CLIENT_LIMIT: {
@@ -29,15 +45,33 @@ function setup(options: { backend?: (r: Request) => Promise<Response>; client?: 
 		options.backend ??
 		(async () => Response.json({ jsonrpc: "2.0", id: 1, result: { content: [{ type: "text", text: "ley" }] } }));
 	const deps: Dependencies = {
-		backend: (r) => {
+		request: (url, init) => {
+			const r = new Request(url, init);
 			spent.backend.push(r);
 			return backend(r);
+		},
+		identity: {
+			get: options.token ?? (async () => "token-1"),
+			renew: async (refused) => {
+				day.renewed.push(refused);
+				return "token-2";
+			},
+		},
+		budget: {
+			take: async () => {
+				day.taken++;
+				return options.take ? options.take() : { granted: true };
+			},
+			settle: async (amount) => {
+				if (options.settle) await options.settle(amount);
+				day.settled.push(amount);
+			},
 		},
 		store: {
 			match: async (key) => saved.get(key)?.clone(),
 			put: async (key, response) => void saved.set(key, response),
 		},
-		defer: () => {},
+		defer: (work) => void deferred.push(work),
 		timeoutMs: 20,
 	};
 	const send = (body: unknown, headers: Record<string, string> = {}) =>
@@ -52,7 +86,7 @@ function setup(options: { backend?: (r: Request) => Promise<Response>; client?: 
 		);
 	const other = (method: string, path: string) =>
 		handle(new Request(`https://edge.test${path}`, { method }), settings, deps);
-	return { send, other, spent, saved, settings };
+	return { send, other, spent, saved, settings, deps, day, deferred };
 }
 
 const call = (id: string | number, args: object = { a: 1, b: 2 }) => ({
@@ -77,7 +111,7 @@ describe("routes", () => {
 });
 
 describe("filters", () => {
-	test("a large body spends no token and never reaches the container", async () => {
+	test("a large body spends no token and never reaches the server", async () => {
 		const { send, spent } = setup();
 		expect((await send("x".repeat(32 * 1024 + 1), { "Content-Type": "text/plain" })).status).toBe(413);
 		expect((await send("{}", { "Content-Length": "999999" })).status).toBe(413);
@@ -145,21 +179,49 @@ describe("filters", () => {
 	});
 });
 
-describe("container", () => {
-	test("forwards the key and the address, not the origin", async () => {
+describe("server", () => {
+	test("calls the private service with its token, not with the origin", async () => {
 		const { send, spent } = setup();
-		await send(call(1), { Origin: "https://app.example" });
+		await send(call(1), { Origin: "https://app.example", Authorization: "Bearer of-the-client" });
+		expect(spent.backend[0]?.url).toBe("https://laws.example.run.app/mcp");
 		const headers = spent.backend[0]?.headers;
-		expect(headers?.get("X-Edge-Key")).toBe("test-key");
+		expect(headers?.get("Authorization")).toBe("Bearer token-1");
 		expect(headers?.get("CF-Connecting-IP")).toBe("203.0.113.7");
 		expect(headers?.get("Origin")).toBeNull();
 	});
 
-	test("sends nothing without the secret", async () => {
-		const { send, settings, spent } = setup();
-		delete settings.EDGE_KEY;
-		expect((await send(call(1))).status).toBe(503);
-		expect(spent.backend).toHaveLength(0);
+	test("accepts only a plain https address", () => {
+		expect(backendOrigin("https://laws.example.run.app/")).toBe("https://laws.example.run.app");
+		for (const bad of [undefined, "", "<BACKEND_URL>", "http://a.test", "https://a.test/mcp", "https://u:p@a.test", "https://a.test/?q"]) {
+			expect(backendOrigin(bad)).toBeUndefined();
+		}
+	});
+
+	test("sends nothing without the secret, the address or an identity", async () => {
+		const noSecret = setup();
+		noSecret.deps.identity = undefined;
+		const noAddress = setup();
+		delete noAddress.settings.BACKEND_URL;
+		const noIdentity = setup({ token: () => Promise.reject(new Error("secret detail")) });
+		for (const { send, spent, day } of [noSecret, noAddress, noIdentity]) {
+			const response = await send(call(1));
+			expect(response.status).toBe(503);
+			expect(await response.text()).not.toContain("secret detail");
+			expect(spent.backend).toHaveLength(0);
+			expect(day.taken).toBe(0);
+		}
+	});
+
+	test("renews a refused token once", async () => {
+		for (const status of [401, 403]) {
+			const { send, spent, day } = setup({ backend: async () => new Response("secret detail", { status }) });
+			const response = await send(call(1));
+			expect(response.status).toBe(502);
+			expect(await response.text()).not.toContain("secret detail");
+			expect(day.renewed).toEqual(["token-1"]);
+			expect(spent.backend.map((r) => r.headers.get("Authorization"))).toEqual(["Bearer token-1", "Bearer token-2"]);
+			expect(day.taken).toBe(1);
+		}
 	});
 
 	test("drops an answer that is too large", async () => {
@@ -186,6 +248,77 @@ describe("container", () => {
 	});
 });
 
+describe("daily budget", () => {
+	test("a closed day answers 429 until it opens, and cached answers go on", async () => {
+		let open = true;
+		const take = async (): Promise<Grant> => (open ? { granted: true } : { granted: false, retryAfter: 1234 });
+		const { send, spent } = setup({ take });
+		await send(call(1));
+		open = false;
+		const response = await send(call(2, { other: true }));
+		expect(response.status).toBe(429);
+		expect(response.headers.get("Retry-After")).toBe("1234");
+		expect(await response.text()).toContain("límite de consultas de hoy");
+		expect((await send(call(3))).status).toBe(200);
+		expect(spent.backend).toHaveLength(1);
+	});
+
+	test("without a valid limit or an account that answers, nothing is sent", async () => {
+		const typo = setup();
+		typo.settings.DAILY_SECONDS = "5,000";
+		const broken = setup({ take: () => Promise.reject(new Error("down")) });
+		for (const { send, spent } of [typo, broken]) {
+			expect((await send(call(1))).status).toBe(503);
+			expect(spent.backend).toHaveLength(0);
+		}
+	});
+
+	test("counts the bytes the service says it sent, or the ones read", async () => {
+		const text = JSON.stringify({ jsonrpc: "2.0", id: 1, result: {} });
+		for (const [headers, bytes] of [[{ "X-Body-Bytes": "7" }, 7], [{}, text.length], [{ "X-Body-Bytes": "-1" }, text.length]] as const) {
+			const { send, day, deferred } = setup({ backend: async () => new Response(text, { headers }) });
+			const response = await send(call(1));
+			expect(response.headers.get("X-Body-Bytes")).toBeNull();
+			await Promise.all(deferred);
+			expect(day.settled.map((s) => s.bytes)).toEqual([bytes + 512]);
+		}
+	});
+
+	test("a call without an answer is charged until the service gives up", async () => {
+		const { send, day, deferred } = setup({ backend: () => new Promise<Response>(() => {}) });
+		expect((await send(call(1))).status).toBe(504);
+		await Promise.all(deferred);
+		expect(day.settled).toEqual([{ millis: 30_000, bytes: 512 }]);
+	});
+
+	test("an answer cut short counts what the service says it sent, or what arrived", async () => {
+		for (const [headers, bytes] of [[{}, 100], [{ "X-Body-Bytes": "900" }, 900]] as const) {
+			let pulls = 0;
+			const body = new ReadableStream({
+				pull(controller) {
+					if (pulls++ === 0) controller.enqueue(new Uint8Array(100));
+					else controller.error(new Error("cut"));
+				},
+			});
+			const { send, day, deferred } = setup({ backend: async () => new Response(body, { headers }) });
+			expect((await send(call(1))).status).toBe(502);
+			await Promise.all(deferred);
+			expect(day.settled.map((s) => s.bytes)).toEqual([bytes + 512]);
+		}
+	});
+
+	test("tries twice to note what was spent", async () => {
+		let failures = 1;
+		const settle = async () => {
+			if (failures-- > 0) throw new Error("passing");
+		};
+		const { send, day, deferred } = setup({ settle });
+		await send(call(1));
+		await Promise.all(deferred);
+		expect(day.settled).toHaveLength(1);
+	});
+});
+
 describe("cache", () => {
 	test("hits with another id and another key order", async () => {
 		const { send, spent } = setup();
@@ -197,6 +330,33 @@ describe("cache", () => {
 			result: { content: [{ type: "text", text: "ley" }] },
 		});
 		expect(spent.backend).toHaveLength(1);
+	});
+
+	test("a connection does not wake the server twice", async () => {
+		const { send, spent } = setup();
+		const initialize = (id: number, protocolVersion: string, name: string) => ({
+			jsonrpc: "2.0",
+			id,
+			method: "initialize",
+			params: { protocolVersion, clientInfo: { name } },
+		});
+		await send(initialize(1, "2025-06-18", "one"));
+		await send({ jsonrpc: "2.0", id: 2, method: "tools/list" });
+		expect(spent.backend).toHaveLength(2);
+		expect(((await (await send(initialize(3, "2025-06-18", "two"))).json()) as { id: number }).id).toBe(3);
+		await send({ jsonrpc: "2.0", id: 4, method: "tools/list", params: {} });
+		expect(spent.backend).toHaveLength(2);
+		await send(initialize(5, "2025-03-26", "one"));
+		expect(spent.backend).toHaveLength(3);
+	});
+
+	test("a version left as in the template closes the service", async () => {
+		for (const version of ["<DATA_VERSION>", "", undefined]) {
+			const { send, settings, spent } = setup();
+			Object.assign(settings, { DATA_VERSION: version });
+			expect((await send(call(1))).status).toBe(503);
+			expect(spent.backend).toHaveLength(0);
+		}
 	});
 
 	test("a new data version misses", async () => {
