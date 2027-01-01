@@ -28,8 +28,8 @@ pub struct Candidate {
     pub status_basis: String,
     pub have: Have,
     pub source: Source,
-    /// Not an official publication: only used when nothing else has the norm.
-    pub unofficial: bool,
+    /// A third party's copy, or a page that mixes norms: only used when nothing else has the norm.
+    pub last_resort: bool,
     /// Position of this file when a source splits one norm across several; 0 when it does not.
     pub volume: u8,
     pub text: TextAt,
@@ -37,11 +37,11 @@ pub struct Candidate {
 }
 
 impl Candidate {
-    /// Lower is better: has text, official, consolidated, native.
+    /// Lower is better: has text, not a last resort, consolidated, native.
     fn tier(&self) -> (bool, bool, bool, bool) {
         (
             matches!(self.text, TextAt::None),
-            self.unofficial,
+            self.last_resort,
             self.source.consolidated != Some(true),
             self.source.quality != TextQuality::Native,
         )
@@ -123,7 +123,7 @@ pub mod tests {
                 updated: NO_DATE,
                 quality: TextQuality::Native,
             },
-            unofficial: false,
+            last_resort: false,
             volume: 0,
             text: TextAt::Packed(Vec::new()),
             notes: Vec::new(),

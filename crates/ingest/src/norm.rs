@@ -34,6 +34,8 @@ pub fn rank(kind: &str, issuer: &str) -> &'static str {
         "ORDENANZA MUNICIPAL" => "ord_mun",
         "ORDENANZA" if issuer.contains("REGIONAL") => "ord_reg",
         "ORDENANZA" => "ord_mun",
+        // A few entries carry the number of another law in the kind: `Ley 32120`.
+        _ if k.strip_prefix("LEY ").is_some_and(|n| n.starts_with(|c: char| c.is_ascii_digit())) => "ley",
         _ if k.starts_with("RESOLUCION LEGISLATIVA") => "rl",
         _ if k.starts_with("RESOLUCION") => "res",
         _ if k.starts_with("ACUERDO") => "acuerdo",
@@ -53,6 +55,31 @@ pub fn number(printed: &str) -> String {
         .collect::<String>()
         .trim_matches(|c| c == '.' || c == '-')
         .to_string()
+}
+
+/// Kinds whose printed heading is trusted when the listing leaves the number empty.
+const HEADED: [&str; 6] =
+    ["LEY", "DECRETO LEGISLATIVO", "DECRETO DE URGENCIA", "DECRETO SUPREMO", "RESOLUCION LEGISLATIVA", "ORDENANZA REGIONAL"];
+
+/// Kind and number as printed at the top of a text: `LEY N° 32557`, or the kind alone on a line and `N° 001-2026-JUS`
+/// on the next one. A title that only mentions another norm is not a heading.
+pub fn heading(text: &str) -> Option<(&'static str, String)> {
+    let lines: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).take(8).collect();
+    lines.iter().enumerate().find_map(|(i, line)| {
+        let folded = fold(line);
+        let kind = HEADED.into_iter().find(|k| {
+            folded.strip_prefix(k).is_some_and(|rest| rest.is_empty() || (rest.starts_with(' ') && is_number(rest)))
+        })?;
+        let printed = if folded == kind { *lines.get(i + 1)? } else { &line[line.rfind(['N', 'n'])?..] };
+        is_number(&fold(printed)).then(|| (kind, printed.to_string()))
+    })
+}
+
+/// `N° 001-2026-JUS` and nothing else.
+fn is_number(folded: &str) -> bool {
+    let Some(rest) = folded.trim().strip_prefix('N') else { return false };
+    let rest = rest.trim_start_matches(|c: char| !c.is_ascii_alphanumeric());
+    rest.starts_with(|c: char| c.is_ascii_digit()) && !rest.contains(' ')
 }
 
 pub fn base_id(rank: &str, number: &str, op: &str) -> String {
@@ -94,4 +121,31 @@ pub fn jurisdiction(rank: &str, issuer: &str) -> &'static str {
         .iter()
         .find(|(name, _)| padded.contains(&format!(" {name} ")))
         .map_or("pe", |(_, code)| code)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_number_is_read_from_the_heading_of_the_text() {
+        let law = "LEY Nº 32557\nLA PRESIDENTA DE LA REPÚBLICA\nPOR CUANTO:";
+        assert_eq!(heading(law), Some(("LEY", "Nº 32557".into())));
+        let decree = "Decreto Supremo que modifica el Reglamento de la Ley N° 28529, aprobado por Decreto Supremo N° \
+                      004-2010-MINCETUR\nDECRETO SUPREMO\nN° 001-2026-MINCETUR\nEL PRESIDENTE";
+        assert_eq!(heading(decree), Some(("DECRETO SUPREMO", "N° 001-2026-MINCETUR".into())));
+    }
+
+    #[test]
+    fn a_mention_of_another_norm_is_not_a_heading() {
+        assert_eq!(heading("Ley N° 28529 y su reglamento\nVISTO:"), None);
+        assert_eq!(heading("DECRETO SUPREMO\nEL PRESIDENTE DE LA REPÚBLICA"), None);
+        assert_eq!(heading("CONSIDERANDO:\nQue, la Ley N° 28529"), None);
+    }
+
+    #[test]
+    fn a_kind_with_the_number_of_a_law_is_a_law() {
+        assert_eq!(rank("Ley 32120", ""), "ley");
+        assert_eq!(rank("Ley de presupuesto", ""), "other");
+    }
 }

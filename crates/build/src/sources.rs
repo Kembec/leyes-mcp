@@ -130,7 +130,7 @@ fn updated_editions(root: &Path, out: &mut Loaded) -> Result<()> {
                     updated: edition,
                     quality: if has_text { TextQuality::Native } else { TextQuality::None },
                 },
-                unofficial: false,
+                last_resort: false,
                 volume: 0,
                 text: if has_text { TextAt::ElPeruano { path: path.clone(), part } } else { TextAt::None },
                 notes,

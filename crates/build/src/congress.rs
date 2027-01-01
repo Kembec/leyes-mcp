@@ -94,7 +94,7 @@ fn candidate(scan: Scan) -> Result<Candidate, &'static str> {
                 (true, false) => TextQuality::Ocr,
             },
         },
-        unofficial: false,
+        last_resort: false,
         volume: 0,
         text: if readable {
             TextAt::Packed(zstd::encode_all(text.as_bytes(), 3).map_err(|_| "text not packed")?)

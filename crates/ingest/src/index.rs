@@ -29,6 +29,12 @@ pub struct Hit {
     pub issuer: String,
 }
 
+impl Hit {
+    pub fn has_number(&self) -> bool {
+        self.number.bytes().any(|b| b.is_ascii_digit())
+    }
+}
+
 pub struct Page {
     pub total: usize,
     pub hits: Vec<Hit>,
