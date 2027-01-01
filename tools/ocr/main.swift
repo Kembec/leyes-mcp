@@ -60,9 +60,12 @@ func process(_ path: String) -> [String: Any] {
   }
 }
 
-// This runs for hours next to interactive work: stay in the background.
+// This runs for hours next to interactive work: it always gives way, and stays off the fast cores unless the caller
+// saw the machine idle.
 setpriority(PRIO_PROCESS, 0, 10)
-pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0)
+if ProcessInfo.processInfo.environment["OCR_IDLE_MACHINE"] == nil {
+  pthread_set_qos_class_self_np(QOS_CLASS_UTILITY, 0)
+}
 
 while let path = readLine() {
   if path.isEmpty { continue }
