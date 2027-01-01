@@ -6,7 +6,8 @@ set -uo pipefail
 data=$(cd "${1:?usage: refresh.sh DATA_DIR [HOURS]}" && pwd) || exit 64
 hours=${2:-}
 floor=${FLOOR:-78}
-case "$floor$hours" in *[!0-9]*) echo "HOURS and FLOOR must be whole numbers" >&2; exit 64 ;; esac
+case $floor in [1-9] | [1-8][0-9] | 90) ;; *) echo "FLOOR goes from 1 to 90" >&2; exit 64 ;; esac
+case $hours in "" | [1-9] | [1-9][0-9]) ;; *) echo "HOURS goes from 1 to 99" >&2; exit 64 ;; esac
 root=$(cd "$(dirname "$0")/.." && pwd)
 bin=$root/target/release
 next=$data/leyes.next
@@ -43,7 +44,7 @@ refresh() {
   rm -f "$next" "$next".tmp-*
   report=$(nice -n 10 "$bin/leyes-build" --data "$data" --out "$next" 2>&1) || { log "build failed: ${report##*$'\n'}"; return 1; }
   articles=$(echo "$report" | awk '$1 == "articles:" {print $2}')
-  before=$(cat "$kept" 2>/dev/null || echo 0)
+  before=$(cat "$kept" 2>/dev/null) || { before=0; log "first run: no earlier number of articles to compare with"; }
   # A few articles fewer is a text read better; more than 1 % is a source that was lost.
   if [ "${articles:-0}" -lt $((before - before / 100)) ] || [ "${articles:-0}" -eq 0 ]; then
     log "not used: ${articles:-0} articles, there were $before; left in $next"

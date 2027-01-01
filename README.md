@@ -181,7 +181,7 @@ command again and it continues. The other `leyes-ingest` commands, including the
 
 To use the norms as they arrive, `scripts/refresh.sh data 6` builds `data/leyes.data` every 6 hours until a period
 passes without new texts. It replaces the file in use only if at least 78 of the 90 development questions still find
-their article and no more than 1 % of the articles is lost.
+their article and no more than 1 % of the articles is lost since its last run.
 
 ## HTTP server
 

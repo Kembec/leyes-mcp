@@ -175,7 +175,8 @@ comando y continúan. Los demás comandos de `leyes-ingest`, incluida la actuali
 
 Para usar las normas a medida que llegan, `scripts/refresh.sh data 6` arma `data/leyes.data` cada 6 horas hasta que pase
 un periodo sin textos nuevos. Solo reemplaza el archivo en uso si al menos 78 de las 90 preguntas de desarrollo siguen
-encontrando su artículo y no se pierde más del 1 % de los artículos.
+encontrando su artículo y no se pierde más del 1 % de los artículos desde la
+corrida anterior.
 
 ## Servidor HTTP
 
