@@ -9,6 +9,8 @@ use std::path::Path;
 
 /// Date the corpus puts on texts it summarised instead of copying.
 const SUMMARISED: &str = "2024-01-01";
+/// Where ministries upload their PDFs.
+const UPLOADS: &str = "www.gob.pe/uploads/document/file/";
 /// Files whose text is another norm's, and that norm. An article of it cited under the file's number would
 /// be a false quotation, as single ordered texts number their articles anew.
 const WRONG_TEXT: &[(&str, &str)] = &[
@@ -20,6 +22,7 @@ const WRONG_TEXT: &[(&str, &str)] = &[
     ("DLEG-854-1996", "Decreto Supremo 007-2002-TR"),
     ("LEY-27444-2001", "Decreto Supremo 004-2019-JUS"),
     ("LEY-27584-2001", "Decreto Supremo 011-2019-JUS"),
+    ("LEY-29985-2000", "Ley 27309"),
 ];
 
 #[derive(Debug, Deserialize)]
@@ -47,8 +50,13 @@ pub fn read(path: &Path, file: &str, sha256: String, retrieved: Day) -> Result<C
     let who = identity::from_file(&front.identifier, theirs).ok_or("not a norm")?;
     let jurisdiction = front.jurisdiction.unwrap_or_else(|| "pe".into());
     let day = |d: &Option<String>| d.as_deref().and_then(parse_day).unwrap_or(NO_DATE);
-    let published = day(&front.publication_date);
     let url = front.source.unwrap_or_default();
+    // The corpus guesses the date of what it read from a PDF: laws of 1998 appear as of 2026, and of 2024 as of 1992.
+    let published = match url.split_once("epdoc2.elperuano.pe/EpPo/DescargaIN.asp?Referencias=") {
+        Some((_, reference)) => date_in(reference).unwrap_or(NO_DATE),
+        None if url.contains(UPLOADS) => NO_DATE,
+        None => day(&front.publication_date),
+    };
     if numbered_by_upload(&url, &who.number) {
         return Err("number taken from the address of the file, not from the norm");
     }
@@ -56,7 +64,7 @@ pub fn read(path: &Path, file: &str, sha256: String, retrieved: Day) -> Result<C
     // The gazette's page around the norm, with its columns out of order: cutting by headings loses articles.
     let whole_page = url.contains("epdoc2.elperuano.pe");
     let mut notes = Vec::new();
-    let summarised = front.last_updated.as_deref() == Some(SUMMARISED) && published != day(&front.last_updated);
+    let summarised = front.last_updated.as_deref() == Some(SUMMARISED) && day(&front.publication_date) != day(&front.last_updated);
     let wrong = WRONG_TEXT.iter().find(|(file, _)| *file == front.identifier).map(|(_, held)| held);
     let without_text = summarised || wrong.is_some();
     if url.contains("spij.minjus.gob.pe") && !without_text {
@@ -110,10 +118,27 @@ pub fn read(path: &Path, file: &str, sha256: String, retrieved: Day) -> Result<C
     })
 }
 
+/// Publication date in the link to a page of the gazette: base64 of `2326731_320240919`, code and date.
+fn date_in(reference: &str) -> Option<Day> {
+    const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut decoded = String::new();
+    let (mut bits, mut held) = (0u32, 0);
+    for byte in reference.trim_end_matches('=').bytes() {
+        bits = (bits << 6 | ALPHABET.iter().position(|b| *b == byte)? as u32) & 0xFFFF;
+        held += 6;
+        if held >= 8 {
+            held -= 8;
+            decoded.push(char::from((bits >> held) as u8));
+        }
+    }
+    let date = decoded.len().checked_sub(8).and_then(|at| decoded.get(at..))?;
+    parse_day(&format!("{}-{}-{}", date.get(..4)?, date.get(4..6)?, date.get(6..)?))
+}
+
 /// Some files are numbered after the upload they came from: `…/file/4393991/30908-LEY.pdf` as Law 43939. The corpus
 /// holds those norms under their own number too.
 fn numbered_by_upload(url: &str, number: &str) -> bool {
-    url.split_once("www.gob.pe/uploads/document/file/").is_some_and(|(_, upload)| {
+    url.split_once(UPLOADS).is_some_and(|(_, upload)| {
         let id = upload.split('/').next().unwrap_or_default();
         number.len() >= 5 && id.starts_with(number)
     })
@@ -181,6 +206,18 @@ mod tests {
         };
         assert!(from("LEY-43939-2019").is_err());
         assert!(from("LEY-30908-2019").is_ok());
+    }
+
+    #[test]
+    fn the_date_comes_from_the_link_and_a_guessed_one_is_dropped() {
+        let from = |url: &str| {
+            let text = file("LEY-32120-1992", "ley", "2026-04-07").replace("spij.minjus.gob.pe/x", url);
+            read(Path::new("x.md"), &text, String::new(), 0).unwrap().published
+        };
+        let page = "epdoc2.elperuano.pe/EpPo/DescargaIN.asp?Referencias=";
+        assert_eq!(Some(from(&format!("{page}MjMyNjczMV8zMjAyNDA5MTk="))), parse_day("2024-09-19"));
+        assert_eq!(from(&format!("{page}MjMy*")), NO_DATE);
+        assert_eq!(from("cdn.www.gob.pe/uploads/document/file/356826/x.pdf"), NO_DATE);
     }
 
     #[test]
