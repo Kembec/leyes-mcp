@@ -4,7 +4,7 @@ use crate::record::{Candidate, TextAt};
 use crate::split::{split, Part};
 use crate::{congress, elperuano, identity, jsonl, legalize};
 use anyhow::{Context, Result};
-use leyes_engine::model::{format_day, parse_day, Day, Have, Source, Status, TextQuality, NO_DATE};
+use leyes_engine::model::{format_day, parse_day, Day, Have, Rank, Source, Status, TextQuality, NO_DATE};
 use rayon::prelude::*;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -41,6 +41,21 @@ pub fn load(data: &Path, only_elperuano: bool) -> Result<Loaded> {
 
 fn sha256(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
+}
+
+/// What an official document with several norms holds. For a law whose ordered text is there and not its own
+/// (`only_ordered`), the norms to read instead: the decrees, which the document does not tell apart.
+fn gathers(norms: &[(Rank, String)], only_ordered: bool) -> String {
+    let named = |(rank, number): &(Rank, String)| format!("{} {}", rank.label(), number.to_uppercase());
+    if only_ordered {
+        let decrees: Vec<String> = norms.iter().filter(|(_, n)| n.contains('-')).map(named).collect();
+        return format!(
+            "El documento oficial no trae su texto original sino su texto único ordenado, con {}. Los artículos pueden \
+             tener otro número.",
+            decrees.join("; ")
+        );
+    }
+    format!("El documento oficial reúne varias normas: {}.", norms.iter().map(named).collect::<Vec<_>>().join("; "))
 }
 
 fn updated_editions(root: &Path, out: &mut Loaded) -> Result<()> {
@@ -80,17 +95,14 @@ fn updated_editions(root: &Path, out: &mut Loaded) -> Result<()> {
             let has_text = part.is_some() || !several;
             let mut notes = Vec::new();
             if norms.len() > 1 {
-                let named: Vec<String> =
-                    norms.iter().map(|(r, n)| format!("{} {}", r.label(), n.to_uppercase())).collect();
-                notes.push(format!("El documento oficial reúne varias normas: {}.", named.join("; ")));
-                if !has_text {
-                    // An ordered text prints the decree that approves it, never the law it orders.
-                    if ordered && !number.contains('-') {
-                        out.exclude("elperuano: law named by its ordered text, without a text of its own");
-                    } else {
-                        out.exclude("elperuano: norm whose text could not be separated with certainty");
-                        notes.push("Texto sin separar con certeza dentro del documento oficial.".into());
-                    }
+                // An ordered text prints the decree that approves it, never the law it orders.
+                let only_ordered = !has_text && ordered && !number.contains('-');
+                notes.push(gathers(&norms, only_ordered));
+                if only_ordered {
+                    out.exclude("elperuano: law named by its ordered text, without a text of its own");
+                } else if !has_text {
+                    out.exclude("elperuano: norm whose text could not be separated with certainty");
+                    notes.push("Texto sin separar con certeza dentro del documento oficial.".into());
                 }
             }
             let dated = has_text && edition != NO_DATE;
@@ -173,4 +185,23 @@ fn markdown(directory: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
 fn modified(path: &Path) -> Result<Day> {
     let seconds = fs::metadata(path)?.modified()?.duration_since(UNIX_EPOCH)?.as_secs();
     Ok(Day::try_from(seconds / 86_400)?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_law_with_only_its_ordered_text_names_the_decrees_to_read() {
+        let norms = [(Rank::Ds, "006-2026-jus".to_string()), (Rank::Ley, "27444".to_string())];
+        assert_eq!(
+            gathers(&norms, true),
+            "El documento oficial no trae su texto original sino su texto único ordenado, con Decreto Supremo \
+             006-2026-JUS. Los artículos pueden tener otro número."
+        );
+        assert_eq!(
+            gathers(&norms, false),
+            "El documento oficial reúne varias normas: Decreto Supremo 006-2026-JUS; Ley 27444."
+        );
+    }
 }

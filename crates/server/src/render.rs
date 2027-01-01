@@ -161,9 +161,9 @@ mod tests {
             status: "unknown",
             source_url: "https://example.org/12".into(),
         };
-        let notes = vec!["El documento oficial reúne varias normas: Ley 27444.".to_string()];
+        let notes = vec!["Sus artículos pueden tener otro número.".to_string()];
         let said = unserved(&[NotServed::TextNotHeld { citation: "ley 27444 art 10".into(), norm, notes }]);
         assert!(said.contains("no tengo su texto"));
-        assert!(said.ends_with("https://example.org/12\nEl documento oficial reúne varias normas: Ley 27444.\n\n"));
+        assert!(said.ends_with("https://example.org/12\nSus artículos pueden tener otro número.\n\n"));
     }
 }

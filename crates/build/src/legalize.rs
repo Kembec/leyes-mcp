@@ -41,21 +41,21 @@ pub fn read(path: &Path, file: &str, sha256: String, retrieved: Day) -> Result<C
     let url = front.source.unwrap_or_default();
     let third_party = url.contains("lpderecho.pe");
     let mut notes = Vec::new();
-    if url.contains("spij.minjus.gob.pe") {
+    let summarised = front.last_updated.as_deref() == Some(SUMMARISED) && published != day(&front.last_updated);
+    let wrong = front.identifier == WRONG_TEXT;
+    let without_text = summarised || wrong;
+    if url.contains("spij.minjus.gob.pe") && !without_text {
         notes.push("Texto de SPIJ recogido por legalize-pe, con corte a junio de 2026.".to_string());
     }
     if third_party {
         notes.push("Copia no oficial, tomada de lpderecho.pe.".to_string());
     }
-    let summarised = front.last_updated.as_deref() == Some(SUMMARISED) && published != day(&front.last_updated);
     if summarised {
         notes.push("La fuente solo tiene un resumen; aquí no se muestra como texto de la norma.".to_string());
     }
-    let wrong = front.identifier == WRONG_TEXT;
     if wrong {
         notes.push("La fuente guarda bajo este número el TUO de 2019, no el texto de la ley.".to_string());
     }
-    let without_text = summarised || wrong;
     Ok(Candidate {
         id: identity::id(&jurisdiction, who.rank, &who.number),
         rank: who.rank,
