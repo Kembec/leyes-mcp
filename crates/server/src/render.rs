@@ -47,8 +47,9 @@ fn unserved(items: &[NotServed]) -> String {
             NotServed::Ambiguous { citation, candidates } => {
                 format!("«{citation}» puede ser cualquiera de estas; repite con su id:{}", briefs(candidates))
             }
-            NotServed::TextNotHeld { citation, norm } => {
-                format!("«{citation}»: existe, pero no tengo su texto. {} {}", brief(norm), norm.source_url)
+            NotServed::TextNotHeld { citation, norm, notes } => {
+                let notes: String = notes.iter().map(|n| format!("\n{n}")).collect();
+                format!("«{citation}»: existe, pero no tengo su texto. {} {}{notes}", brief(norm), norm.source_url)
             }
             NotServed::NotHeld { citation, names } => {
                 format!("«{citation}»: no la tengo ({}). Eso no dice si existe.", names.join("; "))
@@ -144,4 +145,25 @@ pub fn coverage(a: &CoverageAnswer) -> String {
     let _ = writeln!(out, "Origen: {}", a.corpus.join("; "));
     cut(&mut out, &a.cut);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_norm_without_text_says_which_document_gathers_it() {
+        let norm = NormBrief {
+            id: "pe:ley:27444".into(),
+            name: "Ley 27444".into(),
+            title: "Ley del Procedimiento Administrativo General".into(),
+            published: None,
+            status: "unknown",
+            source_url: "https://example.org/12".into(),
+        };
+        let notes = vec!["El documento oficial reúne varias normas: Ley 27444.".to_string()];
+        let said = unserved(&[NotServed::TextNotHeld { citation: "ley 27444 art 10".into(), norm, notes }]);
+        assert!(said.contains("no tengo su texto"));
+        assert!(said.ends_with("https://example.org/12\nEl documento oficial reúne varias normas: Ley 27444.\n\n"));
+    }
 }

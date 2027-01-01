@@ -175,7 +175,10 @@ impl Engine {
         Ok(match named(&self.tables, cite)? {
             Named::Held { norm, also } => Ok((norm, also)),
             Named::Several(norms) => Err(NotServed::Ambiguous { citation, candidates: self.briefs(&norms)? }),
-            Named::Known(norm) => Err(NotServed::TextNotHeld { citation, norm: self.brief(norm)? }),
+            Named::Known(norm) => {
+                let notes = self.tables.norm(norm)?.notes;
+                Err(NotServed::TextNotHeld { citation, norm: self.brief(norm)?, notes })
+            }
             Named::Absent(names) => {
                 let prefix = if cite.regulation { "reglamento de " } else { "" };
                 let names = names.iter().map(|n| format!("{prefix}{} {} ({})", n.0.label(), n.1, id_of(n)));

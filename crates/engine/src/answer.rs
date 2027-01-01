@@ -71,8 +71,8 @@ pub enum NotServed {
     NormNotNamed { citation: String },
     /// Several norms fit.
     Ambiguous { citation: String, candidates: Vec<NormBrief> },
-    /// It exists according to a catalogue; its text is not held.
-    TextNotHeld { citation: String, norm: NormBrief },
+    /// It exists according to a catalogue; its text is not held. The notes may say which document gathers it.
+    TextNotHeld { citation: String, norm: NormBrief, notes: Vec<String> },
     /// Neither the text nor a catalogue entry. It says nothing about whether the norm exists.
     NotHeld { citation: String, names: Vec<String> },
     /// The norm is held and has no article with that number.
