@@ -1,5 +1,6 @@
 //! `leyes-mcp`: answers MCP requests on standard input, one JSON message per line, or over HTTP with `--http`.
 
+mod compress;
 mod http;
 mod limit;
 mod options;

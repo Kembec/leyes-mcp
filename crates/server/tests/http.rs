@@ -76,8 +76,8 @@ fn start(name: &str, extra: &[&str], edge_key: &str) -> Running {
     Running { child, address, data }
 }
 
-/// Status and whole response of one request.
-fn send(server: &Running, start_line: &str, headers: &str, body: &str) -> (u16, String) {
+/// Whole response of one request.
+fn exchange(server: &Running, start_line: &str, headers: &str, body: &str) -> Vec<u8> {
     let mut stream = TcpStream::connect(&server.address).unwrap();
     let length = body.len();
     write!(stream, "{start_line} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nContent-Length: {length}\r\n{headers}\r\n")
@@ -86,7 +86,12 @@ fn send(server: &Running, start_line: &str, headers: &str, body: &str) -> (u16, 
     let _ = stream.write_all(body.as_bytes());
     let mut reply = Vec::new();
     let _ = stream.read_to_end(&mut reply);
-    let reply = String::from_utf8_lossy(&reply).into_owned();
+    reply
+}
+
+/// Status and whole response of one request, as text.
+fn send(server: &Running, start_line: &str, headers: &str, body: &str) -> (u16, String) {
+    let reply = String::from_utf8_lossy(&exchange(server, start_line, headers, body)).into_owned();
     (reply.split(' ').nth(1).unwrap().parse().unwrap(), reply)
 }
 
@@ -112,6 +117,34 @@ fn speaks_mcp_and_refuses_what_it_must() {
     let (status, reply) = send(&server, "GET /healthz", "", "");
     assert!(status == 200 && reply.contains(r#""norms":0"#));
     assert_eq!(send(&server, "GET /", "", "").0, 404);
+}
+
+/// Headers in lower case, and body.
+fn parts(reply: &[u8]) -> (String, &[u8]) {
+    let end = reply.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    (String::from_utf8_lossy(&reply[..end]).to_lowercase(), &reply[end + 4..])
+}
+
+#[test]
+fn compresses_large_answers_and_says_their_size() {
+    let server = start("gzip", &[], "");
+    let list = r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#;
+    let plain = exchange(&server, "POST /mcp", JSON, list);
+    let packed = exchange(&server, "POST /mcp", &format!("{JSON}Accept-Encoding: br, gzip\r\n"), list);
+    let ((plain_headers, plain), (packed_headers, packed)) = (parts(&plain), parts(&packed));
+    assert!(!plain_headers.contains("content-encoding"));
+    assert!(packed_headers.contains("content-encoding: gzip") && packed.len() * 2 < plain.len());
+    for (headers, body) in [(&plain_headers, plain), (&packed_headers, packed)] {
+        assert!(headers.contains("vary: accept-encoding"));
+        assert!(headers.contains(&format!("x-body-bytes: {}", body.len())));
+    }
+    let mut read = Vec::new();
+    flate2::read::GzDecoder::new(packed).read_to_end(&mut read).unwrap();
+    assert_eq!(read, plain);
+    let ping = r#"{"jsonrpc":"2.0","id":1,"method":"ping"}"#;
+    let small = exchange(&server, "POST /mcp", &format!("{JSON}Accept-Encoding: gzip\r\n"), ping);
+    let (headers, body) = parts(&small);
+    assert!(!headers.contains("content-encoding") && headers.contains(&format!("x-body-bytes: {}", body.len())));
 }
 
 #[test]
