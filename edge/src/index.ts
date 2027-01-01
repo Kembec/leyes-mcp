@@ -24,13 +24,14 @@ function identityOf(env: Env): Identity | undefined {
 
 export default {
 	fetch(incoming, env, ctx): Promise<Response> {
-		const account = env.DAILY_BUDGET.get(env.DAILY_BUDGET.idFromName("all"), { locationHint: "enam" });
+		// One for each call: after an exception a stub may stay broken, and the second attempt needs a good one.
+		const account = () => env.DAILY_BUDGET.get(env.DAILY_BUDGET.idFromName("all"), { locationHint: "enam" });
 		return handle(incoming, env, {
 			request,
 			identity: identityOf(env),
 			budget: {
-				take: async (limits) => account.take(limits),
-				settle: async (spent) => account.settle(spent),
+				take: async (limits) => account().take(limits),
+				settle: async (spent) => account().settle(spent),
 			},
 			// The Cache API does nothing on workers.dev: caching needs a custom domain.
 			store: caches.default,

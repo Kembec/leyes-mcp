@@ -291,6 +291,22 @@ describe("daily budget", () => {
 		expect(day.settled).toEqual([{ millis: 30_000, bytes: 512 }]);
 	});
 
+	test("an answer cut short counts what the service says it sent, or what arrived", async () => {
+		for (const [headers, bytes] of [[{}, 100], [{ "X-Body-Bytes": "900" }, 900]] as const) {
+			let pulls = 0;
+			const body = new ReadableStream({
+				pull(controller) {
+					if (pulls++ === 0) controller.enqueue(new Uint8Array(100));
+					else controller.error(new Error("cut"));
+				},
+			});
+			const { send, day, deferred } = setup({ backend: async () => new Response(body, { headers }) });
+			expect((await send(call(1))).status).toBe(502);
+			await Promise.all(deferred);
+			expect(day.settled.map((s) => s.bytes)).toEqual([bytes + 512]);
+		}
+	});
+
 	test("tries twice to note what was spent", async () => {
 		let failures = 1;
 		const settle = async () => {
@@ -332,6 +348,13 @@ describe("cache", () => {
 		expect(spent.backend).toHaveLength(2);
 		await send(initialize(5, "2025-03-26", "one"));
 		expect(spent.backend).toHaveLength(3);
+	});
+
+	test("a version left as in the template closes the service", async () => {
+		const { send, settings, spent } = setup();
+		settings.DATA_VERSION = "<DATA_VERSION>";
+		expect((await send(call(1))).status).toBe(503);
+		expect(spent.backend).toHaveLength(0);
 	});
 
 	test("a new data version misses", async () => {

@@ -89,6 +89,8 @@ async function answer(
 	if (message.id === undefined) return reply(202, null);
 	if (message.method === "ping") return json(200, { jsonrpc: "2.0", id: message.id, result: {} });
 	if (!(await settings.GLOBAL_LIMIT.limit({ key: "global" })).success) return tooMany(id);
+	// A version left as in the template would mix the answers of different data.
+	if (!/^[\w.-]+$/.test(settings.DATA_VERSION)) return unavailable(id);
 	const cached = await cacheKey(message, settings.DATA_VERSION);
 	if (cached) {
 		const hit = await deps.store.match(cached);

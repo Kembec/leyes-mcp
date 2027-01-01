@@ -93,6 +93,17 @@ describe("identity", () => {
 		expect(await identity.get()).toStartWith("h.");
 	});
 
+	test("one that waited for an exchange that failed does its own", async () => {
+		let calls = 0;
+		const { identity } = setup(async () => {
+			if (++calls === 1) throw new Error("cancelled");
+			return Response.json({ id_token: `h.${part({ exp: 9e9 })}.s` });
+		});
+		const [first, second] = await Promise.allSettled([identity.get(), identity.get()]);
+		expect(first.status).toBe("rejected");
+		expect(second.status).toBe("fulfilled");
+	});
+
 	test("a failure carries no detail and is not kept", async () => {
 		let fails = true;
 		const { identity } = setup(async () =>

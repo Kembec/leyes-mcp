@@ -57,7 +57,7 @@ bun run typecheck
 4. `bunx wrangler secret put GOOGLE_INVOKER_KEY`: the JSON key of that account.
 5. `bun run deploy`
 
-New data: steps 2 and 5, with the new `DATA_VERSION`.
+New data: steps 2 and 5, with the new `DATA_VERSION`. To go back, run the command the script printed and deploy a `DATA_VERSION` not used before: answers of the new data may be cached under the old one.
 
 ## Turn it off
 

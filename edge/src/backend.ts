@@ -47,21 +47,20 @@ export function backendOrigin(address: string | undefined): string | undefined {
 	return url.protocol === "https:" && url.href === `${url.origin}/` ? url.origin : undefined;
 }
 
-/** The body, or nothing when it passes the limit, and the bytes read; what is left is not read. */
-async function limitedText(response: Response): Promise<{ text?: string; bytes: number }> {
-	let bytes = 0;
-	if (!response.body) return { text: "", bytes };
+/** The body, or nothing when it passes the limit; what is left is not read. `onBytes` also hears of one cut short. */
+async function limitedText(response: Response, onBytes: (count: number) => void): Promise<string | undefined> {
+	if (!response.body) return "";
 	let text = "";
 	const decoder = new TextDecoder();
 	const reader = (response.body as ReadableStream<Uint8Array>).getReader();
 	for (;;) {
 		const { done, value } = await reader.read();
-		if (done) return { text: text + decoder.decode(), bytes };
-		bytes += value.byteLength;
+		if (done) return text + decoder.decode();
+		onBytes(value.byteLength);
 		text += decoder.decode(value, { stream: true });
 		if (text.length > MOST_ANSWER_CHARS) {
 			await reader.cancel();
-			return { bytes };
+			return undefined;
 		}
 	}
 }
@@ -98,6 +97,9 @@ export async function callBackend(call: BackendCall): Promise<BackendAnswer> {
 		return call.request(`${call.origin}/mcp`, { method: "POST", headers, body, signal: abort.signal, redirect: "manual" });
 	};
 	const began = Date.now();
+	let read = 0;
+	let answered: Response | undefined;
+	const bytes = (): number => (answered ? sentBytes(answered, read) : HEADER_BYTES);
 	const exchange = async (): Promise<BackendAnswer> => {
 		let response = await ask(call.token);
 		// What IAM refuses is not billed, so the second attempt goes on the same reservation.
@@ -105,8 +107,9 @@ export async function callBackend(call: BackendCall): Promise<BackendAnswer> {
 			await response.body?.cancel();
 			response = await ask(await call.identity.renew(call.token));
 		}
-		const { text, bytes } = await limitedText(response);
-		const spent = { millis: Date.now() - began, bytes: sentBytes(response, bytes) };
+		answered = response;
+		const text = await limitedText(response, (count) => void (read += count));
+		const spent = { millis: Date.now() - began, bytes: bytes() };
 		return { ...answerOf(response, text, call.id), spent };
 	};
 	try {
@@ -114,9 +117,9 @@ export async function callBackend(call: BackendCall): Promise<BackendAnswer> {
 	} catch {
 		if (abort.signal.aborted) {
 			const response = rpcError(504, -32603, "El servidor tardó demasiado en responder.", call.id);
-			return { response, spent: { millis: SERVICE_TIMEOUT_MS, bytes: HEADER_BYTES } };
+			return { response, spent: { millis: SERVICE_TIMEOUT_MS, bytes: bytes() } };
 		}
 		const response = rpcError(502, -32603, "No se pudo contactar al servidor.", call.id);
-		return { response, spent: { millis: Date.now() - began, bytes: HEADER_BYTES } };
+		return { response, spent: { millis: Date.now() - began, bytes: bytes() } };
 	}
 }
