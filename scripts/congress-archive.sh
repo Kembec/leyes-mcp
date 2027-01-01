@@ -13,7 +13,6 @@ data=$(cd "$1" && pwd)
 out=$data/raw/congreso
 base=https://www.leyes.congreso.gob.pe/Documentos
 batch_size=${BATCH_SIZE:-100}
-workers=2
 last_law=30940
 
 log() { echo "$(date +%FT%T) $*"; }
@@ -26,6 +25,15 @@ if ! (set -C; echo $$ > "$lock") 2>/dev/null; then
 fi
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/congress.XXXXXX") || exit 1
+# Readers for the next batch: three at full speed while there is less work than cores, two in the background if not.
+choose_readers() {
+  if [ "$(sysctl -n vm.loadavg | awk -v cores="$(sysctl -n hw.ncpu)" '{gsub(",",".",$2); print ($2+0 < cores+0)}')" = 1 ]; then
+    workers=3; export OCR_IDLE_MACHINE=1
+  else
+    workers=2; unset OCR_IDLE_MACHINE
+  fi
+}
+
 kill_tree() {
   local child
   for child in $(ps -axo pid=,ppid= | awk -v p="$1" '$2==p{print $1}'); do kill_tree "$child"; kill "$child" 2>/dev/null; done
@@ -127,6 +135,7 @@ while :; do
   missed=0 healthy=0
   download && healthy=1
   if [ -s "$tmp/got.tsv" ]; then
+    choose_readers
     for i in $(seq 0 $((workers-1))); do
       awk -v n="$workers" -v i="$i" '(NR-1)%n==i' "$tmp/got.tsv" > "$tmp/share$i.tsv"
       read_share "$tmp/share$i.tsv" &
