@@ -179,6 +179,10 @@ The El Peruano and Congress downloads make one request per second and take hours
 command again and it continues. The other `leyes-ingest` commands, including the daily update, are in
 [crates/ingest/README.md](crates/ingest/README.md).
 
+To use the norms as they arrive, `scripts/refresh.sh data 6` builds `data/leyes.data` every 6 hours until a period
+passes without new texts. It replaces the file in use only if at least 78 of the 90 development questions still find
+their article and no more than 1 % of the articles is lost since its last run.
+
 ## HTTP server
 
 ```bash
